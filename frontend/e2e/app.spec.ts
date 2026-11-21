@@ -440,3 +440,62 @@ test.describe("neden değişti? (tarayıcıda katkı analizi)", () => {
     await expect(card.getByRole("button", { name: "Neden Değişti?" })).toHaveCount(0);
   });
 });
+
+test.describe("veri sağlığı (tarayıcıda tarama ve tek tık düzeltme)", () => {
+  const DIRTY = [
+    "siparis_no;sehir;bolge;tutar",
+    "1;İzmir;Ege;1.250,5",
+    "2;izmir ;Ege;980",
+    "3;IZMIR;Ege;12,5",
+    "4;Ankara;N/A;300",
+    "5;Ankara;İç;yok",
+    "6;Bursa;Marmara;700",
+    "6;Bursa;Marmara;700",
+    "7;Bursa;Marmara;410",
+    "8;Ankara;İç;95,25",
+    "9;İzmir;Ege;2.000",
+    "10;Bursa;Marmara;55",
+  ].join("\n");
+
+  test("sorunları bulur, düzeltmeler orijinale dokunmadan uygulanır, modele temiz şema gider ve geri alınabilir", async ({ page }) => {
+    const api = await mockApi(page);
+    await page.goto("/");
+    const apiCalls: string[] = [];
+    page.on("request", (req) => /\/api\/(sql|repair|summary)/.test(req.url()) && apiCalls.push(req.url()));
+    await page.locator("input[type=file]").setInputFiles({ name: "kirli.csv", mimeType: "text/csv", buffer: Buffer.from(DIRTY, "utf-8") });
+
+    const tab = page.getByRole("tab", { name: /Veri Sağlığı/ });
+    await expect(tab).toContainText("4", { timeout: 45_000 }); // tekrar, yazım, N/A, metin sayı
+    await tab.click();
+    const panel = page.getByRole("region", { name: "Veri sağlığı" });
+    await expect(panel.locator("[data-issue=duplicates]")).toContainText("1 satır başka bir satırın birebir kopyası");
+    const spelling = panel.locator("[data-issue=spelling]");
+    await expect(spelling).toContainText("“İzmir”");
+    await expect(panel.locator("[data-issue=type]")).toContainText("“yok”");
+    expect(apiCalls).toHaveLength(0);
+
+    await spelling.getByRole("button", { name: "Tek yazımda birleştir" }).click();
+    await expect(spelling.getByRole("button", { name: "Geri al" })).toBeVisible();
+    await panel.getByRole("button", { name: /Tümünü düzelt/ }).click();
+    await expect(panel.getByRole("status")).toContainText("Temiz görünüm etkin (4 düzeltme, 11 → 10 satır)");
+    await expect(tab).not.toContainText(/\d/);
+
+    const schema = page.locator("section[aria-labelledby=schema-heading] li");
+    await expect(schema.filter({ has: page.locator('[title="tutar"]') })).toContainText("double");
+
+    // Soru temiz şemayla gider: tutar artık sayı. Değerler yine gönderilmez.
+    api.queue("/sql", sqlOk("SELECT sehir, SUM(tutar) AS toplam FROM data GROUP BY 1 ORDER BY 2 DESC", "table"));
+    await page.getByRole("tab", { name: /Sohbet/ }).click();
+    const card = await ask(page, "Şehirlere göre toplam tutar?");
+    await expect(card).toContainText("3 Satır");
+    const [body] = api.bodies("/sql");
+    const tutar = (body.columns as { name: string; type: string }[]).find((c) => c.name === "tutar");
+    expect(tutar?.type.toUpperCase()).toBe("DOUBLE");
+    expect(JSON.stringify(body)).not.toMatch(/__orijinal|İzmir|izmir/);
+
+    await tab.click();
+    await panel.getByRole("button", { name: "Orijinale dön" }).click();
+    await expect(tab).toContainText("4");
+    await expect(schema.filter({ has: page.locator('[title="tutar"]') })).toContainText("varchar");
+  });
+});

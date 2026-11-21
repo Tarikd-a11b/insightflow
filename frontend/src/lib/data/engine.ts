@@ -136,22 +136,69 @@ export class DataEngine {
 
     const profiles: TableProfile[] = [];
     for (const input of inputs) {
-      const table = quoteIdent(input.table);
-      const rowCount = Number((await this.conn.query(`SELECT count(*)::DOUBLE AS n FROM ${table}`)).toArray()[0].n);
-      const summary = tableToResult(await this.conn.query(summarizeSql(input.table)), 0).rows as unknown as SummarizeRow[];
-      const names = summary.map((r) => r.column_name);
-      const distinctRow = (await this.conn.query(buildDistinctSql(names, input.table))).toArray()[0];
-      const exact = new Map(names.map((n, i) => [n, Number(distinctRow[`c${i}`])]));
-      profiles.push({
-        table: input.table,
-        name: input.displayName,
-        rowCount,
-        columns: buildColumnProfiles(summary, rowCount, exact),
-        loadMs: Math.round(performance.now() - started),
-        sizeBytes: input.file.size,
-      });
+      profiles.push(await this.profileTable(input.table, input.displayName, input.file.size, started));
     }
     return profiles;
+  }
+
+  private async profileTable(name: string, displayName: string, sizeBytes: number, started: number): Promise<TableProfile> {
+    const table = quoteIdent(name);
+    const rowCount = Number((await this.conn.query(`SELECT count(*)::DOUBLE AS n FROM ${table}`)).toArray()[0].n);
+    const summary = tableToResult(await this.conn.query(summarizeSql(name)), 0).rows as unknown as SummarizeRow[];
+    const names = summary.map((r) => r.column_name);
+    const distinctRow = (await this.conn.query(buildDistinctSql(names, name))).toArray()[0];
+    const exact = new Map(names.map((n, i) => [n, Number(distinctRow[`c${i}`])]));
+    return {
+      table: name,
+      name: displayName,
+      rowCount,
+      columns: buildColumnProfiles(summary, rowCount, exact),
+      loadMs: Math.round(performance.now() - started),
+      sizeBytes,
+    };
+  }
+
+  /** Temizlenmiş tabloların orijinal hâlleri bu adla saklanır. Modele giden şemada yer almaz, sorgulanamaz. */
+  private cleaned = new Set<string>();
+  static rawName = (table: string) => `__orijinal_${table}`;
+
+  /** Veri Sağlığı taraması için tablonun orijinal hâlinin motordaki adı. */
+  sourceOf(table: string): string {
+    return this.cleaned.has(table) ? DataEngine.rawName(table) : table;
+  }
+
+  /**
+   * Tabloyu orijinalden türetilen temiz görünümle değiştirir (`build`, orijinalin motordaki adını alıp SELECT kurar) ya
+   * da `build` null ise orijinale döndürür. Orijinal satırlar hiçbir durumda değiştirilmez; yeni profil döner.
+   */
+  async applyCleaning(table: string, build: ((source: string) => string) | null, displayName: string, sizeBytes: number): Promise<TableProfile> {
+    const started = performance.now();
+    const raw = quoteIdent(DataEngine.rawName(table));
+    const target = quoteIdent(table);
+    if (build === null) {
+      if (this.cleaned.has(table)) {
+        await this.conn.query(`DROP TABLE ${target}`);
+        await this.conn.query(`ALTER TABLE ${raw} RENAME TO ${target}`);
+        this.cleaned.delete(table);
+      }
+    } else {
+      const select = build(DataEngine.rawName(table));
+      if (this.cleaned.has(table)) {
+        // Hata verirse CREATE OR REPLACE önceki temiz görünümü yerinde bırakır.
+        await this.conn.query(`CREATE OR REPLACE TABLE ${target} AS ${select}`);
+      } else {
+        await this.conn.query(`ALTER TABLE ${target} RENAME TO ${raw}`);
+        try {
+          await this.conn.query(`CREATE TABLE ${target} AS ${select}`);
+        } catch (err) {
+          // İlk temizlik kurulamazsa tablo orijinal adına döner; yarım kalmış durum bırakılmaz.
+          await this.conn.query(`ALTER TABLE ${raw} RENAME TO ${target}`);
+          throw err;
+        }
+        this.cleaned.add(table);
+      }
+    }
+    return this.profileTable(table, displayName, sizeBytes, started);
   }
 
   /** Sol tablodaki farklı anahtar değerlerinden kaçının sağ tabloda bulunduğu (0–1). Değerler tarayıcıdan çıkmaz. */

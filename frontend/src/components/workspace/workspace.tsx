@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { AnswerCard, type Turn } from "./answer-card";
 import type { WhyContext } from "./why-panel";
 import { DatasetPicker } from "./dataset-picker";
+import { HealthPanel, openFixCount, useHealthReport } from "./health-panel";
 import { useOutboundLog, usePins } from "./hooks";
 import { OutboundPanel } from "./outbound-panel";
 import { Pinboard } from "./pinboard";
@@ -28,7 +29,7 @@ import { SchemaPanel } from "./schema-panel";
 import { ThemeToggle } from "./theme-toggle";
 import { useDataset } from "./use-dataset";
 
-type View = "answers" | "board" | "preview";
+type View = "answers" | "board" | "preview" | "health";
 /** Takip bağlamı: son yanıt (varsayılan), belirli bir kart ya da bağlamsız. */
 type ContextChoice = { mode: "auto" } | { mode: "none" } | { mode: "turn"; id: number };
 
@@ -38,7 +39,7 @@ const HEALTH_MESSAGE: Record<"unreachable" | "unconfigured", string> = {
 };
 
 export function Workspace() {
-  const { state, load, addFiles, removeTable, reset, engine } = useDataset();
+  const { state, load, addFiles, removeTable, reset, setFixes, engine } = useDataset();
   const ready = state.status === "ready" ? state : null;
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -95,6 +96,10 @@ export function Workspace() {
   const totalRows = ready ? ready.tables.reduce((n, t) => n + t.rowCount, 0) : null;
   const totalColumns = ready ? ready.tables.reduce((n, t) => n + t.columns.length, 0) : 0;
   const shownTable = ready?.tables.find((t) => t.table === selectedTable) ?? ready?.profile;
+  const getEngine = useCallback(() => engine.current, [engine]);
+  const healthOriginal = shownTable ? ready?.originals[shownTable.table] : undefined;
+  const dataHealth = useHealthReport(getEngine, healthOriginal);
+  const healthFixes = shownTable ? (ready?.fixes[shownTable.table] ?? []) : [];
   const datasetLabel = ready ? ready.profile.name + (extraTables.length ? ` + ${extraTables.map((t) => t.table).join(", ")}` : "") : "";
   const busy = turns.some((t) => t.outcome === null);
   const contextTurns: ContextTurn[] = useMemo(
@@ -364,6 +369,7 @@ export function Workspace() {
     ["answers", "Sohbet & Analiz", `${turns.length}`],
     ["preview", "Veri Tablosu", `${formatInt(shownTable?.rowCount ?? ready.profile.rowCount)}`],
     ["board", "Panom (Dashboard)", `${pins?.length ?? 0}`],
+    ["health", "Veri Sağlığı", `${openFixCount(dataHealth, healthFixes)}`],
   ];
 
   return (
@@ -504,6 +510,29 @@ export function Workspace() {
                   result={ready.previews[shownTable?.table ?? PRIMARY_TABLE] ?? ready.preview}
                   columns={(shownTable ?? ready.profile).columns}
                   className="h-full"
+                />
+              </div>
+            )}
+
+            {view === "health" && shownTable && healthOriginal && (
+              <div className="mx-auto flex max-w-4xl flex-col gap-3 pb-44">
+                {ready.addError && (
+                  <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                    {ready.addError}
+                  </p>
+                )}
+                <HealthPanel
+                  state={dataHealth}
+                  original={healthOriginal}
+                  current={shownTable}
+                  applied={healthFixes}
+                  busy={ready.reloading}
+                  onChange={(fixes) => {
+                    const table = shownTable.table;
+                    // Paylaşılan örnek değerler eski yazımları içerebilir; o tablonunkiler yeniden onaylanmalı.
+                    setSharedValues((s) => Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith(`${table}.`))));
+                    void setFixes(table, fixes);
+                  }}
                 />
               </div>
             )}

@@ -116,6 +116,16 @@ Ayrıntılar ve yöntem: [`docs/benchmark/README.md`](docs/benchmark/README.md).
 - Çıktı: değişimin en büyük kaynağı, ikinci etken, ters yönde hareket eden değer ve her kırılım için artış/düşüş çubukları. Değişim tek bir değerde yoğunlaşmıyorsa bunu söyler.
 - Örnek (e-ticaret demosu, iadeler hariç ciro): Kasım → Aralık 2025'te 2,8 Mn → 2 Mn (−%29,2). Düşüşün %66 kadarı "Yeni" müşteri segmentinden. Değerler Python DuckDB ile ayrıca hesaplanarak doğrulandı.
 
+## Veri Sağlığı
+
+- **Veri Sağlığı** sekmesi (`src/lib/data/health.ts`) yüklenen tabloyu tarar ve yaygın kalite sorunlarını listeler. **Model çağrısı yapmaz**; tarama ve düzeltmeler tarayıcıdaki motorda koşar. Sekme rozeti açık sorun sayısını gösterir.
+- Tek tıkla düzeltilenler: tekrar eden satırlar, aynı değerin farklı yazımları ("İzmir" / "izmir " / "IZMIR"; büyük/küçük harf, boşluk ve Türkçe ı/i farkı yok sayılır, en sık temiz yazım hedef olur), boş yerine yazılmış değerler ("N/A", "-") ve metin olarak saklanmış sayı/tarih (1.234,5 biçimi ve gün.ay.yıl dahil). Çevrilemeyen değerler önceden örnekleriyle gösterilir.
+- Yalnızca bilgi verilenler: eksik değerler (tahminle doldurmak veri uydurmak olur) ve aykırı değerler (hata da olabilir gerçek de). Aykırılık çeyrekler arası açıklığın 3 katı ile ölçülür; tümü pozitif sütunlarda (fiyat, tutar) logaritmik ölçekte, yoksa demo verisinde bile binlerce sıradan pahalı ürün "aykırı" görünüyordu.
+- Kod/kimlik sütunları (`_id`, `kod`, telefon…) ve başında sıfır olan değerler sayıya çevrilmez.
+- **Orijinal veri değişmez**: ilk düzeltmede tablo `__orijinal_<ad>` olarak saklanır, temiz görünüm her seferinde ondan yeniden kurulur. Her düzeltme tek tek geri alınabilir, **Orijinale dön** hepsini kaldırır. Saklanan tablo modele giden şemada yer almaz.
+- Düzeltmeden sonra profil, önizleme, ilişkiler ve modele giden şema güncellenir (örn. `tutar` metinden sayıya geçer); önceki yanıtlar değişmez. Dosya eklenip motor yeniden kurulduğunda düzeltmeler yeniden uygulanır.
+- Taramanın SQL'i birim testlerde uygulamanın kullandığı DuckDB-WASM sürümüyle (Node'da) gerçekten çalıştırılır.
+
 ## Takip soruları
 
 - Son yanıt varsayılan olarak bağlamdır; soru kutusunun üstündeki "Önceki soruyla bağlantılı" etiketi × ile kaldırılabilir, herhangi bir karttaki **Buna devam et** bağlamı o karta çevirir.
@@ -139,8 +149,8 @@ Ayrıntılar ve yöntem: [`docs/benchmark/README.md`](docs/benchmark/README.md).
 | Katman | Komut | Kapsam |
 | --- | --- | --- |
 | Backend | `uv run pytest` | 130 test: doğrulayıcı saldırı korpusu, ek tablolarla JOIN ve izin listesi, API ve tablo/ilişki doğrulaması, özet toplulaştırma kuralı (JOIN/UNION dahil), örnek değer ve takip geçmişi sınırları, hata temizleme, istek sınırı |
-| Frontend birim | `npm test` | 107 test: grafik seçici, profil, öneri soruları, tablo adı ve ilişki adayları, keşif cümleleri ve plan seçimi, örnek değer adayları, takip bağlamı zinciri, onarım döngüsü, giden istek kaydı, pano deposu (özet güncelleme dahil), backend uyanma izleyicisi, cevap cümlesi, "neden değişti?" (gerçek DuckDB sorgu ağaçlarıyla uygunluk kararları, katkı hesabı, toplam doğrulaması) |
-| Uçtan uca | `npm run test:e2e` | 20 senaryo, gerçek Chromium + gerçek DuckDB-WASM (backend taklit edilir): dış istek yok, API aynı alan adından, veri sızıntısı yok, iki tablolu JOIN ve dosya ekleme/çıkarma, model çağrısız keşif, takip soruları, onaylı örnek değerler, motor kilidi, onarım, özet onayı, pano kalıcılığı, PDF rapor indirme, "neden değişti?" katkı analizi, durdurma, uyuyan sunucu, mobil |
+| Frontend birim | `npm test` | 114 test: grafik seçici, profil, öneri soruları, tablo adı ve ilişki adayları, keşif cümleleri ve plan seçimi, örnek değer adayları, takip bağlamı zinciri, onarım döngüsü, giden istek kaydı, pano deposu (özet güncelleme dahil), backend uyanma izleyicisi, cevap cümlesi, "neden değişti?" (gerçek DuckDB sorgu ağaçlarıyla uygunluk kararları, katkı hesabı, toplam doğrulaması), veri sağlığı (gerçek DuckDB-WASM ile tarama ve temiz görünüm) |
+| Uçtan uca | `npm run test:e2e` | 21 senaryo, gerçek Chromium + gerçek DuckDB-WASM (backend taklit edilir): dış istek yok, API aynı alan adından, veri sızıntısı yok, iki tablolu JOIN ve dosya ekleme/çıkarma, model çağrısız keşif, takip soruları, onaylı örnek değerler, motor kilidi, onarım, özet onayı, pano kalıcılığı, PDF rapor indirme, "neden değişti?" katkı analizi, veri sağlığı düzeltme/geri alma ve modele giden temiz şema, durdurma, uyuyan sunucu, mobil |
 | Model | `uv run python scripts/eval_llm.py` | Gerçek Gemini ile 3 veri setinde 16 soru; SQL gerçek DuckDB'de çalıştırılır (`--with-values`: onaylı örnek değerlerle). Ayrıca `eval_followup.py` (takip) ve `eval_join.py` (çok tablo) |
 
 Son model değerlendirmesi (15.09.2026, gemini-3.5-flash-lite, 16 soru): **14 doğru sonuç, 1 doğru red** ("yarın dolar kaç olacak"), **1 yanlış red** ("aylık net kâr"), 0 çalışmayan SQL.
