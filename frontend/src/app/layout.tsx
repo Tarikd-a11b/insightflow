@@ -1,24 +1,30 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
-const display = Space_Grotesk({
+// Fontlar repoda (src/app/fonts, OFL lisanslı): derleme Google Fonts'a erişemezse düşüyordu ve ziyaretçinin
+// tarayıcısı üçüncü taraf bir sunucuya istek atmıyor. Değişken fontlar yalnız kullanılan ağırlık aralığına ve
+// Türkçe dahil Latin karakterlere indirgendi.
+const display = localFont({
+  src: "./fonts/SpaceGrotesk-wght.woff2",
   variable: "--font-display",
-  subsets: ["latin", "latin-ext"],
-  weight: ["500", "600", "700"],
+  weight: "500 700",
+  display: "swap",
 });
 
-const sans = Plus_Jakarta_Sans({
+const sans = localFont({
+  src: "./fonts/PlusJakartaSans-wght.woff2",
   variable: "--font-body",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
 });
 
-const mono = JetBrains_Mono({
+const mono = localFont({
+  src: "./fonts/JetBrainsMono-wght.woff2",
   variable: "--font-data",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
+  weight: "400 600",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
