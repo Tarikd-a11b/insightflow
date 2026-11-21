@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowUp, Compass, CornerDownRight, Database, LayoutTemplate, Loader2, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Compass, CornerDownRight, Database, LayoutTemplate, Loader2, PanelLeft, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, checkHealth, toColumnPayload, type HistoryItem, type SchemaPayload } from "@/lib/api";
 import { ask } from "@/lib/ask";
@@ -46,6 +46,8 @@ export function Workspace() {
   const [view, setView] = useState<View>("answers");
   const [boardOnly, setBoardOnly] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  /** Telefonda kenar çubuğu tam ekran panel olarak açılır; geniş ekranda her zaman görünür. */
+  const [sideOpen, setSideOpen] = useState(false);
   const [sharedValues, setSharedValues] = useState<SharedValues>({});
   const [valuesDialogOpen, setValuesDialogOpen] = useState(false);
   const [health, setHealth] = useState<HealthState>("checking");
@@ -114,6 +116,13 @@ export function Workspace() {
   const contextQuestion = contextId === null ? null : (turns.find((t) => t.id === contextId)?.question ?? null);
   const inputLocked = health === "unreachable" || health === "unconfigured";
 
+  useEffect(() => {
+    if (!sideOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSideOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sideOpen]);
+
   const refreshHealth = useCallback(() => {
     stopHealthRef.current?.();
     stopHealthRef.current = watchHealth(checkHealth, (state) => onHealthRef.current(state));
@@ -153,6 +162,7 @@ export function Workspace() {
     abortRef.current?.abort();
     pendingRef.current = null;
     setTurns([]);
+    setSideOpen(false);
     setView("answers");
     setQuestion("");
     setBoardOnly(false);
@@ -209,6 +219,7 @@ export function Workspace() {
     const history = buildHistory(contextTurns, contextId);
     const parentId = history.length ? (contextId ?? undefined) : undefined;
     setTurns((all) => [...all, { id, question: q, parentId, step: { kind: waking ? "waiting" : "writing" }, outcome: null }]);
+    setSideOpen(false);
     setQuestion("");
     setView("answers");
     setContextChoice({ mode: "auto" });
@@ -223,6 +234,7 @@ export function Workspace() {
   async function explore() {
     const current = engine.current;
     if (!ready || !current || exploring) return;
+    setSideOpen(false);
     setExploring(true);
     setView("answers");
     try {
@@ -254,6 +266,7 @@ export function Workspace() {
   async function triggerAutoDashboard() {
     const current = engine.current;
     if (!ready || !current || generatingDashboard) return;
+    setSideOpen(false);
     setGeneratingDashboard(true);
     try {
       await generateAutoDashboard(current, ready.profile);
@@ -321,6 +334,18 @@ export function Workspace() {
         )}
 
         <PrivacyLedger rowCount={totalRows} sent={sent} onOpen={() => setPanelOpen(true)} />
+        {ready && (
+          <button
+            type="button"
+            onClick={() => setSideOpen((o) => !o)}
+            aria-expanded={sideOpen}
+            aria-controls="workspace-side"
+            aria-label="Veri ve öneriler panelini aç"
+            className="grid size-8 place-items-center rounded-lg border border-border/70 bg-card text-foreground transition-colors hover:bg-muted lg:hidden cursor-pointer"
+          >
+            <PanelLeft className="size-4" aria-hidden />
+          </button>
+        )}
         <ThemeToggle />
       </div>
     </header>
@@ -379,7 +404,26 @@ export function Workspace() {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row overflow-hidden">
         {/* Sol Sidebar (Denetim & Hızlı Eylemler Paneli) */}
-        <aside className="flex flex-col gap-5 border-b border-border/70 bg-panel/50 p-4 lg:w-[22rem] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0 backdrop-blur-md">
+        <aside
+          id="workspace-side"
+          aria-label="Veri ve öneriler"
+          className={cn(
+            "flex-col gap-5 p-4 lg:static lg:z-auto lg:flex lg:w-[22rem] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-border/70 lg:bg-panel/50 lg:backdrop-blur-md",
+            // Telefonda ana alanın (cevaplar + soru kutusu) yerini almasın diye tam ekran panel; düğmeyle açılır.
+            sideOpen ? "fixed inset-0 z-50 flex overflow-y-auto bg-background" : "hidden",
+          )}
+        >
+          <div className="flex items-center justify-between lg:hidden">
+            <p className="font-heading text-sm font-semibold text-foreground">Veri ve öneriler</p>
+            <button
+              type="button"
+              onClick={() => setSideOpen(false)}
+              aria-label="Paneli kapat"
+              className="grid size-8 place-items-center rounded-lg border border-border/70 bg-card text-foreground hover:bg-muted cursor-pointer"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
           
           {/* ✨ AI Dashboard Hazırla Butonu (Sidebar) */}
           <button

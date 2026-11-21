@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from "react";
 
+/** Halka ve sütun süslerinin başlıkla çakışmadan sığdığı en dar pencere. */
+const DECOR_MIN_WIDTH = 1100;
+
 export function DataMorphCanvas({ className }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -175,70 +178,74 @@ export function DataMorphCanvas({ className }: { className?: string }) {
       ctx.fillStyle = areaGrad;
       ctx.fill();
 
-      // B) SÜTUN GRAFİĞİ HOLOGRAMI (Bar Chart Distribution - Sol / Alt Bölge)
-      const barXStart = Math.max(30, width * 0.05);
-      const barBaseY = height * 0.85;
-      const barCount = 7;
-      const barWidth = 14;
-      const barGap = 12;
+      // Süs grafikleri pencere genişliğine oranla konumlanıyor; dar ekranda başlığın ve yükleme kartının altına
+      // giriyordu (telefonda halka başlığı kapatıyordu). Ortadaki ~700 px'lik başlığın dışında kaldıkları genişlikte çizilir.
+      if (width >= DECOR_MIN_WIDTH) {
+        // B) SÜTUN GRAFİĞİ HOLOGRAMI (Bar Chart Distribution - Sol / Alt Bölge)
+        const barXStart = Math.max(30, width * 0.05);
+        const barBaseY = height * 0.85;
+        const barCount = 7;
+        const barWidth = 14;
+        const barGap = 12;
 
-      for (let b = 0; b < barCount; b++) {
-        const bx = barXStart + b * (barWidth + barGap);
-        const bPulse = Math.sin(time * 1.5 + b * 0.8);
-        const bHeight = Math.abs(bPulse) * 55 + 25;
+        for (let b = 0; b < barCount; b++) {
+          const bx = barXStart + b * (barWidth + barGap);
+          const bPulse = Math.sin(time * 1.5 + b * 0.8);
+          const bHeight = Math.abs(bPulse) * 55 + 25;
 
-        // Bar Sütun Rengi (Neon çok renkli degrade)
-        const barGrad = ctx.createLinearGradient(0, barBaseY - bHeight, 0, barBaseY);
-        const color = COLORS[b % COLORS.length];
-        barGrad.addColorStop(0, color);
-        barGrad.addColorStop(1, "rgba(0,0,0,0.05)");
+          // Bar Sütun Rengi (Neon çok renkli degrade)
+          const barGrad = ctx.createLinearGradient(0, barBaseY - bHeight, 0, barBaseY);
+          const color = COLORS[b % COLORS.length];
+          barGrad.addColorStop(0, color);
+          barGrad.addColorStop(1, "rgba(0,0,0,0.05)");
 
-        ctx.fillStyle = barGrad;
-        ctx.beginPath();
-        ctx.roundRect(bx, barBaseY - bHeight, barWidth, bHeight, [4, 4, 0, 0]);
-        ctx.fill();
+          ctx.fillStyle = barGrad;
+          ctx.beginPath();
+          ctx.roundRect(bx, barBaseY - bHeight, barWidth, bHeight, [4, 4, 0, 0]);
+          ctx.fill();
+        }
+
+        // Bar Chart Başlık Rozeti
+        ctx.fillStyle = `rgba(${textColor}, 0.5)`;
+        ctx.font = "9px monospace";
+        ctx.fillText("📊 DAĞILIM // BAR", barXStart, barBaseY + 14);
+
+        // C) PASTA / HALKA GRAFİĞİ HOLOGRAMI (Pie / Donut Chart - Sağ Üst/Orta Bölge)
+        const donutX = Math.min(width - 90, width * 0.88);
+        const donutY = Math.max(120, height * 0.28);
+        const donutRadius = 42;
+        const donutInner = 26;
+
+        const segments = [
+          { pct: 0.45, color: "#6366f1" }, // %45 Indigo
+          { pct: 0.35, color: "#06b6d4" }, // %35 Cyan
+          { pct: 0.20, color: "#10b981" }, // %20 Emerald
+        ];
+
+        let startAngle = time * 0.4;
+        for (const seg of segments) {
+          const endAngle = startAngle + seg.pct * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(donutX, donutY, donutRadius, startAngle, endAngle);
+          ctx.arc(donutX, donutY, donutInner, endAngle, startAngle, true);
+          ctx.closePath();
+          ctx.fillStyle = seg.color + (isDark ? "bb" : "88");
+          ctx.fill();
+          startAngle = endAngle;
+        }
+
+        // Donut Ortası Metrik Yazısı
+        ctx.fillStyle = isDark ? "#f8fafc" : "#0f172a";
+        ctx.font = "bold 10px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("∑ 100%", donutX, donutY + 3);
+        ctx.textAlign = "left";
+
+        // Donut Başlık Rozeti
+        ctx.fillStyle = `rgba(${textColor}, 0.5)`;
+        ctx.font = "9px monospace";
+        ctx.fillText("🍩 PAY // PIE", donutX - 32, donutY + donutRadius + 16);
       }
-
-      // Bar Chart Başlık Rozeti
-      ctx.fillStyle = `rgba(${textColor}, 0.5)`;
-      ctx.font = "9px monospace";
-      ctx.fillText("📊 DAĞILIM // BAR", barXStart, barBaseY + 14);
-
-      // C) PASTA / HALKA GRAFİĞİ HOLOGRAMI (Pie / Donut Chart - Sağ Üst/Orta Bölge)
-      const donutX = Math.min(width - 90, width * 0.88);
-      const donutY = Math.max(120, height * 0.28);
-      const donutRadius = 42;
-      const donutInner = 26;
-
-      const segments = [
-        { pct: 0.45, color: "#6366f1" }, // %45 Indigo
-        { pct: 0.35, color: "#06b6d4" }, // %35 Cyan
-        { pct: 0.20, color: "#10b981" }, // %20 Emerald
-      ];
-
-      let startAngle = time * 0.4;
-      for (const seg of segments) {
-        const endAngle = startAngle + seg.pct * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(donutX, donutY, donutRadius, startAngle, endAngle);
-        ctx.arc(donutX, donutY, donutInner, endAngle, startAngle, true);
-        ctx.closePath();
-        ctx.fillStyle = seg.color + (isDark ? "bb" : "88");
-        ctx.fill();
-        startAngle = endAngle;
-      }
-
-      // Donut Ortası Metrik Yazısı
-      ctx.fillStyle = isDark ? "#f8fafc" : "#0f172a";
-      ctx.font = "bold 10px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("∑ 100%", donutX, donutY + 3);
-      ctx.textAlign = "left";
-
-      // Donut Başlık Rozeti
-      ctx.fillStyle = `rgba(${textColor}, 0.5)`;
-      ctx.font = "9px monospace";
-      ctx.fillText("🍩 PAY // PIE", donutX - 32, donutY + donutRadius + 16);
 
       // D) Uçuşan Veri Parçacıkları ve Bağlantı Çizgileri (Data Stream Connectors)
       for (const p of particles) {

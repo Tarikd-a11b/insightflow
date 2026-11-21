@@ -50,6 +50,25 @@ export function formatValue(v: number | null | undefined, percent: boolean, shor
   return short && Math.abs(v) >= 10_000 ? compact.format(v) : nf.format(v);
 }
 
+const AXIS_UNITS = [
+  { min: 1e9, div: 1e9, suffix: " Mr" },
+  { min: 1e6, div: 1e6, suffix: " Mn" },
+  { min: 1e4, div: 1e3, suffix: " B" },
+];
+
+/**
+ * Eksen etiketleri için biçimleyici. Birim eksendeki en büyük değere göre bir kez seçilir: her etiket kendi
+ * büyüklüğüne göre biçimlenince aynı eksende "9.000" ile "12 B" yan yana çıkıyordu.
+ */
+export function axisFormatter(values: Iterable<unknown>, percent: boolean): (v: number) => string {
+  if (percent) return (v) => pct.format(v);
+  let max = 0;
+  for (const v of values) if (typeof v === "number" && Number.isFinite(v)) max = Math.max(max, Math.abs(v));
+  const unit = AXIS_UNITS.find((u) => max >= u.min);
+  if (!unit) return (v) => nf.format(v);
+  return (v) => (v === 0 ? "0" : `${nf.format(v / unit.div)}${unit.suffix}`);
+}
+
 /** KPI kartında tek sayı var, yer sorunu yok: "26,4 B" yerine 26.403; yalnızca milyonlar kısaltılır. */
 export function formatKpi(value: number, percent: boolean): string {
   return formatValue(value, percent, Math.abs(value) >= 1_000_000);
@@ -120,7 +139,12 @@ export function buildOption(spec: PlotSpec, t: ChartTheme): EChartsCoreOption {
             .join(""),
       },
       xAxis: { type: "time", ...axisCommon, splitLine: { show: false }, axisLabel: { ...axisCommon.axisLabel, formatter: (v: number) => dateLabel(v), hideOverlap: true } },
-      yAxis: { type: "value", ...axisCommon, axisLine: { show: false }, axisLabel: { ...axisCommon.axisLabel, formatter: (v: number) => formatValue(v, spec.percent, true) } },
+      yAxis: {
+        type: "value",
+        ...axisCommon,
+        axisLine: { show: false },
+        axisLabel: { ...axisCommon.axisLabel, formatter: axisFormatter(spec.series.flatMap((s) => (s.data as [string, number | null][]).map(([, v]) => v)), spec.percent) },
+      },
       series: spec.series.map((s, idx) => {
         const color = t.palette[idx % t.palette.length];
         return {
@@ -153,6 +177,8 @@ export function buildOption(spec: PlotSpec, t: ChartTheme): EChartsCoreOption {
   }
 
   if (spec.kind === "bar") {
+    // Eksen ve çubuk etiketleri aynı birimde: "16,2 B" ile "5.823" yan yana çıkmasın.
+    const valueFmt = axisFormatter(spec.series.flatMap((s) => s.data as number[]), spec.percent);
     const labelRoom = Math.min(160, Math.max(...spec.categories.map((c) => c.length)) * 7 + 8);
     const labelTips = !multi && spec.categories.length <= 12;
     return {
@@ -172,7 +198,12 @@ export function buildOption(spec: PlotSpec, t: ChartTheme): EChartsCoreOption {
         splitLine: { show: false },
         axisLabel: { ...axisCommon.axisLabel, fontFamily: t.bodyFont, fontSize: 12, color: ink, width: labelRoom, overflow: "truncate" },
       },
-      xAxis: { type: "value", ...axisCommon, axisLine: { show: false }, axisLabel: { ...axisCommon.axisLabel, formatter: (v: number) => formatValue(v, spec.percent, true) } },
+      xAxis: {
+        type: "value",
+        ...axisCommon,
+        axisLine: { show: false },
+        axisLabel: { ...axisCommon.axisLabel, formatter: valueFmt },
+      },
       series: spec.series.map((s) => ({
         name: s.name,
         type: "bar",
@@ -188,7 +219,7 @@ export function buildOption(spec: PlotSpec, t: ChartTheme): EChartsCoreOption {
         barMaxWidth: 26,
         barGap: "10%",
         label: labelTips
-          ? { show: true, position: "right", color: muted, fontSize: 11, fontFamily: t.dataFont, formatter: (p: { value: number }) => formatValue(p.value, spec.percent, true) }
+          ? { show: true, position: "right", color: muted, fontSize: 11, fontFamily: t.dataFont, formatter: (p: { value: number }) => valueFmt(p.value) }
           : { show: false },
         emphasis: { focus: multi ? "series" : "none" },
       })),
@@ -252,8 +283,25 @@ export function buildOption(spec: PlotSpec, t: ChartTheme): EChartsCoreOption {
       formatter: (p: { value: [number, number] }) =>
         `<div>${esc(humanize(spec.x))}: <b>${nf.format(p.value[0])}</b></div><div>${esc(humanize(spec.y))}: <b>${nf.format(p.value[1])}</b></div>`,
     },
-    xAxis: { type: "value", name: humanize(spec.x), nameLocation: "middle", nameGap: 26, nameTextStyle: { color: muted, fontSize: 11, fontFamily: t.bodyFont }, scale: true, ...axisCommon },
-    yAxis: { type: "value", name: humanize(spec.y), nameTextStyle: { color: muted, fontSize: 11, align: "left", fontFamily: t.bodyFont }, scale: true, ...axisCommon, axisLine: { show: false } },
+    xAxis: {
+      type: "value",
+      name: humanize(spec.x),
+      nameLocation: "middle",
+      nameGap: 26,
+      nameTextStyle: { color: muted, fontSize: 11, fontFamily: t.bodyFont },
+      scale: true,
+      ...axisCommon,
+      axisLabel: { ...axisCommon.axisLabel, formatter: axisFormatter(spec.series.flatMap((s) => (s.data as [number, number][]).map(([x]) => x)), false) },
+    },
+    yAxis: {
+      type: "value",
+      name: humanize(spec.y),
+      nameTextStyle: { color: muted, fontSize: 11, align: "left", fontFamily: t.bodyFont },
+      scale: true,
+      ...axisCommon,
+      axisLine: { show: false },
+      axisLabel: { ...axisCommon.axisLabel, formatter: axisFormatter(spec.series.flatMap((s) => (s.data as [number, number][]).map(([, y]) => y)), false) },
+    },
     series: spec.series.map((s, idx) => ({
       name: s.name,
       type: "scatter",
