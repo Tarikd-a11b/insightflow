@@ -8,6 +8,14 @@ test("telefon genişliğinde sayfa yatay kaymaz; panel tam ekran açılır", asy
 
   await openDemo(page, "Gelir & gider");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // Dört sekmenin hepsi ekranda tam görünür (kesilmez).
+  const tabs = page.getByRole("tablist", { name: "Görünüm" }).getByRole("tab");
+  await expect(tabs).toHaveCount(4);
+  const width = page.viewportSize()?.width ?? 0;
+  for (const tab of await tabs.all()) {
+    const b = await tab.boundingBox();
+    expect(b && b.x >= 0 && b.x + b.width <= width).toBe(true);
+  }
 
   await page.locator("[data-ledger]").click();
   const dialog = page.locator("dialog[open]");

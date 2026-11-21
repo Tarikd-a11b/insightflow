@@ -145,14 +145,31 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
         </p>
       )}
 
-      <ul className="flex flex-col gap-3">
-        {fixable.map((issue) => (
-          <IssueCard key={issue.id} issue={issue} applied={on.has(issue.id)} busy={busy} onToggle={() => toggle(issue)} />
-        ))}
-        {info.map((issue) => (
-          <IssueCard key={issue.id} issue={issue} />
-        ))}
-      </ul>
+      {fixable.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="px-1 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Düzeltilebilir &bull; {formatInt(fixable.length)}
+          </h3>
+          <ul className="flex flex-col gap-3">
+            {fixable.map((issue) => (
+              <IssueCard key={issue.id} issue={issue} applied={on.has(issue.id)} busy={busy} onToggle={() => toggle(issue)} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {info.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="px-1 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Bilgi &bull; otomatik düzeltilmez
+          </h3>
+          <ul className="flex flex-col divide-y divide-border/50 rounded-2xl border border-border/50 bg-card/30">
+            {info.map((issue) => (
+              <InfoRow key={issue.id} issue={issue} />
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -273,45 +290,72 @@ function describe(issue: Issue): { title: string; body: React.ReactNode; action?
   }
 }
 
-function IssueCard({ issue, applied, busy, onToggle }: { issue: Issue; applied?: boolean; busy?: boolean; onToggle?: () => void }) {
+/** Düzeltmenin dokunacağı satır sayısı (karttaki rozet). */
+function affectedRows(issue: FixableIssue): number {
+  switch (issue.kind) {
+    case "duplicates":
+      return issue.count;
+    case "placeholder":
+      return issue.count;
+    case "spelling":
+      return issue.affected;
+    case "type":
+      return issue.converted + issue.failed;
+  }
+}
+
+/** Bilgi notları: düzeltme düğmesi yok, daha sade satırlar. */
+function InfoRow({ issue }: { issue: Issue }) {
+  const { title, body } = describe(issue);
+  return (
+    <li data-issue={issue.kind} className="flex flex-col gap-1 px-4 py-3 text-sm">
+      <p className="flex items-center gap-1.5 font-medium text-foreground/90">
+        <Info className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="break-words">{title}</span>
+      </p>
+      <div className="text-[13px] leading-relaxed text-muted-foreground">{body}</div>
+    </li>
+  );
+}
+
+function IssueCard({ issue, applied, busy, onToggle }: { issue: FixableIssue; applied: boolean; busy: boolean; onToggle: () => void }) {
   const { title, body, action } = describe(issue);
+  const rows = affectedRows(issue);
   return (
     <li
       data-issue={issue.kind}
       className={cn(
-        "flex flex-col gap-2 rounded-2xl border p-4 text-sm shadow-xs backdrop-blur-sm sm:flex-row sm:items-start sm:justify-between",
-        applied ? "border-emerald-500/40 bg-emerald-500/5" : action ? "border-border/70 bg-card/60" : "border-border/50 bg-card/40",
+        "flex flex-col gap-3 rounded-2xl border border-l-4 p-4 text-sm shadow-xs backdrop-blur-sm sm:flex-row sm:items-start sm:justify-between",
+        applied ? "border-emerald-500/40 border-l-emerald-500 bg-emerald-500/5" : "border-border/70 border-l-amber-500 bg-card/70",
       )}
     >
       <div className="flex min-w-0 flex-col gap-1">
         <p className="flex items-center gap-1.5 font-semibold text-foreground">
           {applied ? (
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
-          ) : action ? (
-            <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
           ) : (
-            <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
           )}
           <span className="break-words">{title}</span>
-          {!action && <span className="rounded-full bg-muted px-1.5 font-mono text-[10px] font-normal text-muted-foreground">bilgi</span>}
         </p>
         <div className="text-foreground/85 leading-relaxed">{body}</div>
       </div>
-      {action && onToggle && (
+      <div className="flex shrink-0 items-center gap-2 self-start sm:flex-col sm:items-end">
         <button
           type="button"
           disabled={busy}
           onClick={onToggle}
           aria-pressed={applied}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer",
+            "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer",
             applied ? "border-border/70 bg-card text-foreground hover:border-foreground/30" : "border-primary bg-primary text-primary-foreground hover:opacity-90",
           )}
         >
           {applied ? <RotateCcw className="size-3.5" aria-hidden /> : <Wand2 className="size-3.5" aria-hidden />}
           {applied ? "Geri al" : action}
         </button>
-      )}
+        <span className="font-mono text-[11px] text-muted-foreground">{formatInt(rows)} satır</span>
+      </div>
     </li>
   );
 }

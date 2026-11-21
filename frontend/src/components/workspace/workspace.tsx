@@ -365,11 +365,12 @@ export function Workspace() {
     );
   }
 
-  const tabs: [View, string, string][] = [
-    ["answers", "Sohbet & Analiz", `${turns.length}`],
-    ["preview", "Veri Tablosu", `${formatInt(shownTable?.rowCount ?? ready.profile.rowCount)}`],
-    ["board", "Panom (Dashboard)", `${pins?.length ?? 0}`],
-    ["health", "Veri Sağlığı", `${openFixCount(dataHealth, healthFixes)}`],
+  // Telefonda dört sekme tam adlarıyla sığmıyor; dar ekranda kısa ad gösterilir.
+  const tabs: [View, string, string, string][] = [
+    ["answers", "Sohbet & Analiz", "Sohbet", `${turns.length}`],
+    ["preview", "Veri Tablosu", "Tablo", `${formatInt(shownTable?.rowCount ?? ready.profile.rowCount)}`],
+    ["board", "Panom (Dashboard)", "Pano", `${pins?.length ?? 0}`],
+    ["health", "Veri Sağlığı", "Sağlık", `${openFixCount(dataHealth, healthFixes)}`],
   ];
 
   return (
@@ -464,22 +465,24 @@ export function Workspace() {
           
           {/* Üst Sekmeler (Segmented Controls) */}
           <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/50 shrink-0">
-            <div role="tablist" aria-label="Görünüm" className="inline-flex rounded-xl border border-border/70 bg-panel/80 p-1 text-xs shadow-inner backdrop-blur-md">
-              {tabs.map(([key, label, badge]) => (
+            <div role="tablist" aria-label="Görünüm" className="inline-flex min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/70 bg-panel/80 p-1 text-xs shadow-inner backdrop-blur-md">
+              {tabs.map(([key, label, short, badge]) => (
                 <button
                   key={key}
                   type="button"
                   role="tab"
+                  aria-label={label}
                   aria-selected={view === key}
                   onClick={() => setView(key)}
                   className={cn(
-                    "flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium whitespace-nowrap transition-all duration-200 cursor-pointer",
+                    "flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 font-medium whitespace-nowrap sm:px-3 transition-all duration-200 cursor-pointer",
                     view === key
                       ? "bg-card text-foreground shadow-xs font-semibold"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  <span>{label}</span>
+                  <span className="sm:hidden">{short}</span>
+                  <span className="hidden sm:inline">{label}</span>
                   {badge && badge !== "0" && (
                     <span className={cn(
                       "rounded-full px-1.5 py-0.2 font-mono text-[10px]",
