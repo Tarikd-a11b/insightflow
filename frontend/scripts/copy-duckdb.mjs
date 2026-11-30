@@ -21,6 +21,11 @@ const files = ["duckdb-mvp.wasm", "duckdb-eh.wasm", "duckdb-browser-mvp.worker.j
 mkdirSync(dest, { recursive: true });
 for (const f of files) copyFileSync(join(src, f), join(dest, f));
 console.log(`duckdb-wasm: ${files.length} dosya kopyalandı`);
+// Sunucu wasm'ı sıkıştırarak gönderir (Content-Length yok); yükleme ekranındaki ilerleme çubuğu toplamı buradan alır.
+writeFileSync(
+  join(dest, "sizes.json"),
+  JSON.stringify(Object.fromEntries(files.filter((f) => f.endsWith(".wasm")).map((f) => [`/duckdb/${f}`, statSync(join(dest, f)).size]))),
+);
 
 for (const platform of PLATFORMS) {
   const dir = join(dest, "extensions", DUCKDB_CORE_VERSION, platform);

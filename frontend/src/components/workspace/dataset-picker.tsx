@@ -3,6 +3,7 @@
 import { ArrowUpRight, Database, FileSpreadsheet, FileUp, LayoutGrid, Loader2, ShieldCheck, Zap } from "lucide-react";
 import { useRef, useState } from "react";
 import { DataMorphCanvas } from "@/components/ui/data-morph-canvas";
+import type { EngineProgress } from "@/lib/data/engine";
 import { DEMO_DATASETS, fetchDemoFiles, type DemoDataset } from "@/lib/demo";
 import type { FileEntry } from "./use-dataset";
 import { cn } from "@/lib/utils";
@@ -10,12 +11,16 @@ import { cn } from "@/lib/utils";
 interface Props {
   onFiles: (entries: FileEntry[]) => void;
   loadingName: string | null;
+  /** Motor dosyasının indirilme durumu (yalnızca indirme sürerken anlamlı). */
+  download?: EngineProgress;
   error: string | null;
   pinCount: number;
   onOpenBoard: () => void;
 }
 
-export function DatasetPicker({ onFiles, loadingName, error, pinCount, onOpenBoard }: Props) {
+const formatMb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString("tr-TR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
+
+export function DatasetPicker({ onFiles, loadingName, download, error, pinCount, onOpenBoard }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
@@ -110,10 +115,36 @@ export function DatasetPicker({ onFiles, loadingName, error, pinCount, onOpenBoa
                 <Loader2 className="size-10 animate-spin text-local" aria-hidden />
                 <div className="absolute inset-0 size-10 animate-ping rounded-full bg-local/20 -z-10" />
               </div>
-              <p className="font-heading text-lg font-semibold text-foreground" role="status">
-                {loadingName} DuckDB belleğine alınıyor…
-              </p>
-              <p className="text-xs font-mono text-muted-foreground">Columnar schema analizi &amp; profil çıkarımı yapılıyor.</p>
+              {download && (download.total === null || download.loaded < download.total) ? (
+                <>
+                  <p className="font-heading text-lg font-semibold text-foreground" role="status">
+                    Analiz motoru indiriliyor…
+                  </p>
+                  {download.total !== null && (
+                    <div
+                      role="progressbar"
+                      aria-label="Analiz motoru indirme ilerlemesi"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round((download.loaded / download.total) * 100)}
+                      className="h-1.5 w-56 overflow-hidden rounded-full border border-border/60 bg-muted"
+                    >
+                      <div className="h-full rounded-full bg-local transition-[width] duration-300" style={{ width: `${(download.loaded / download.total) * 100}%` }} />
+                    </div>
+                  )}
+                  <p className="text-xs font-mono text-muted-foreground">
+                    {formatMb(download.loaded)}
+                    {download.total !== null && ` / ${formatMb(download.total)}`} · yalnızca ilk açılışta, sonra tarayıcı önbelleğinden gelir
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-heading text-lg font-semibold text-foreground" role="status">
+                    {loadingName} DuckDB belleğine alınıyor…
+                  </p>
+                  <p className="text-xs font-mono text-muted-foreground">Columnar schema analizi &amp; profil çıkarımı yapılıyor.</p>
+                </>
+              )}
             </div>
           ) : (
             <>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnProfile, QueryResult, TableProfile } from "./data/types";
 import fixtures from "./why.fixtures.json";
-import { decompose, describeWhy, DIM_KEY, explainChange, planBreakdown, rankBreakdown, reconciles, whyTarget, type WhyRunner } from "./why";
+import { decompose, describeWhy, DIM_KEY, explainChange, planBreakdown, rankBreakdown, reconciles, whyTarget, type WhyRunner, LATEST_KEY, partialPeriodNote } from "./why";
 
 const result = (columns: string[], rows: unknown[][]): QueryResult => ({
   columns,
@@ -188,5 +188,46 @@ describe("explainChange", () => {
     const out = await explainChange(runner(wrong), args);
     expect(out.ok).toBe(false);
     if (!out.ok) expect(out.reason).toMatch(/doğrulanamadı/);
+  });
+});
+
+describe("yarım son dönem", () => {
+  it("ay, çeyrek ve yıl için dönem sonundan önce biten veriyi yakalar", () => {
+    expect(partialPeriodNote("month", "2025-12-01", "2025-12-10", "Aralık 2025")).toMatch(/10 Aralık 2025 tarihinde bitiyor/);
+    expect(partialPeriodNote("month", "2025-12-01", "2025-12-31", "Aralık 2025")).toBeNull();
+    expect(partialPeriodNote("month", "2024-02-01", "2024-02-29", "Şubat 2024")).toBeNull();
+    expect(partialPeriodNote("quarter", "2025-10-01", "2025-11-30", "4. çeyrek")).not.toBeNull();
+    expect(partialPeriodNote("year", "2025-01-01", "2025-12-31", "2025")).toBeNull();
+    expect(partialPeriodNote("month", "2025-12-01", "bozuk", "x")).toBeNull();
+  });
+
+  it("zaman ifadesi date_trunc ise aynı FROM/WHERE ile son tarihi soran ağaç kurulur", () => {
+    const plan = planBreakdown(fixtures.simple, "ay", "ciro", TABLES);
+    if (!plan.ok || !plan.latest) throw new Error("plan bekleniyordu");
+    expect(plan.latest.unit).toBe("month");
+    const node = (plan.latest.build() as unknown as { statements: { node: Record<string, unknown> }[] }).statements[0].node;
+    const [max] = node.select_list as { function_name: string; alias: string; children: { column_names: string[] }[] }[];
+    expect(max.function_name).toBe("max");
+    expect(max.alias).toBe(LATEST_KEY);
+    expect(max.children[0].column_names).toEqual(["siparis_tarihi"]);
+    expect(node.where_clause).toEqual(fixtures.simple.statements[0].node.where_clause);
+    expect(node.modifiers).toEqual([]);
+  });
+
+  it("son dönem yarımsa analiz uyarıyla döner, tamsa uyarısız", async () => {
+    const answer = result(["ay", "ciro"], [["2024-01-01", 155], ["2024-02-01", 110]]);
+    const breakdown = result(["ay", DIM_KEY, "ciro"], [["2024-01-01", "İzmir", 100], ["2024-02-01", "İzmir", 40], ["2024-01-01", "Bursa", 55], ["2024-02-01", "Bursa", 70]]);
+    const runnerUntil = (last: string): WhyRunner => ({
+      parseSql: async () => fixtures.simple,
+      renderSql: async (ast) => ((ast as { statements: { node: { select_list: { alias: string }[] } }[] }).statements[0].node.select_list[0].alias === LATEST_KEY ? "LATEST" : "BREAKDOWN"),
+      query: async (sql) => (sql === "LATEST" ? result([LATEST_KEY], [[last]]) : breakdown),
+    });
+    const args = { sql: "x", result: answer, timeCol: "ay", valueCol: "ciro", from: "2024-01-01", to: "2024-02-01", tables: TABLES };
+    const partial = await explainChange(runnerUntil("2024-02-12"), args);
+    if (!partial.ok) throw new Error(partial.reason);
+    expect(partial.caveat).toMatch(/Şubat 2024 dönemi verisi 12 Şubat 2024 tarihinde bitiyor/);
+    const full = await explainChange(runnerUntil("2024-02-29"), args);
+    if (!full.ok) throw new Error(full.reason);
+    expect(full.caveat).toBeUndefined();
   });
 });

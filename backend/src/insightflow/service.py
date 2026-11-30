@@ -30,13 +30,15 @@ async def answer(
     generator: SqlGenerator,
     ctx: QueryContext,
     previous: PreviousAttempt | None = None,
+    max_rounds: int = MAX_VALIDATION_ROUNDS,
 ) -> SqlAnswer | Unanswerable:
+    """`max_rounds=1` geri besleme döngüsünü kapatır (yalnızca değerlendirmedeki ablation için; API hep varsayılanı kullanır)."""
     if previous is not None:
         # İstemci zaten temizliyor; sunucu tarafında da temizlemek savunmayı istemciye bağımlı bırakmaz.
         previous = PreviousAttempt(sql=previous.sql, error=sanitize_error(previous.error))
 
     last_code = "unknown"
-    for round_no in range(1, MAX_VALIDATION_ROUNDS + 1):
+    for round_no in range(1, max_rounds + 1):
         started = time.perf_counter()
         output = await generator.generate(ctx, previous, attempt=round_no)
         elapsed_ms = round((time.perf_counter() - started) * 1000)

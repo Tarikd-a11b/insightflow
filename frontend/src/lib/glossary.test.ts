@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestSql } from "./api";
 import { DEMO_DATASETS } from "./demo";
-import { loadGlossary, MAX_GLOSSARY, sanitizeGlossary, saveGlossary, validateEntry } from "./glossary";
+import { loadGlossary, MAX_GLOSSARY, relevantGlossary, sanitizeGlossary, saveGlossary, termInText, validateEntry } from "./glossary";
 import { outboundLog, totals } from "./outbound-log";
 
 const entry = { term: "aktif müşteri", definition: "Son 90 günde sipariş veren müşteri." };
@@ -108,5 +108,26 @@ describe("demo önerileri", () => {
       const list = demo.glossary ?? [];
       expect(sanitizeGlossary(list)).toEqual(list);
     }
+  });
+});
+
+// Backend'deki test_term_matching_allows_turkish_suffixes ile aynı örnekler: iki taraf aynı kuralı uygulamalı.
+describe("terim eşleşmesi", () => {
+  it.each([
+    ["büyük sipariş", "Büyük siparişlerin iade oranı nedir?", true],
+    ["kampanya dönemi", "Kampanya döneminde kanal bazında ciro", true],
+    ["net ciro", "Aylara göre toplam ciro nasıl değişti?", false],
+    ["riskli müşteri", "30 günden fazla giriş yapmayan kaç müşteri var?", false],
+    ["MRR", "Plan bazında mrr nedir?", true],
+    ["net kâr", "Aylık NET KAR nasıl değişti?", true],
+    ["İade", "iadeler", true],
+  ])("%s ↔ %s → %s", (term, text, expected) => {
+    expect(termInText(term, text)).toBe(expected);
+  });
+
+  it("yalnızca soruda veya takip zincirinde geçen terimler seçilir", () => {
+    const glossary = [entry, { term: "net ciro", definition: "İadesiz ciro." }];
+    expect(relevantGlossary(glossary, "Aylık toplam ciro?")).toEqual([]);
+    expect(relevantGlossary(glossary, "Bunu şehre göre kır", [{ question: "Kaç aktif müşteri var?" }])).toEqual([entry]);
   });
 });

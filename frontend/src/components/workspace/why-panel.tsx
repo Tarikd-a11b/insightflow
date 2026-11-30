@@ -103,6 +103,13 @@ export function WhyPanel({ sql, result, target, context }: { sql: string; result
             ))}
           </div>
 
+          {outcome.caveat && (
+            <p role="note" className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs text-foreground/90">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+              {outcome.caveat}
+            </p>
+          )}
+
           {outcome.after !== outcome.before && (
             <>
               <div role="tablist" aria-label="Kırılım" className="flex flex-wrap gap-1">

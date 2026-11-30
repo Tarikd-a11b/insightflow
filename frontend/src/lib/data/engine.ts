@@ -81,6 +81,23 @@ function tableToResult(table: Table, ms: number): QueryResult {
 
 const sqlString = (text: string) => `'${text.replace(/'/g, "''")}'`;
 
+export interface EngineProgress {
+  loaded: number;
+  /** Bilinmiyorsa null (yalnızca inen miktar gösterilir). */
+  total: number | null;
+}
+
+/** Derlemede yazılan dosya boyutları (scripts/copy-duckdb.mjs); okunamazsa yüzde gösterilmez. */
+async function expectedSize(url: string): Promise<number | null> {
+  try {
+    const res = await fetch("/duckdb/sizes.json");
+    const sizes = (await res.json()) as Record<string, number>;
+    return sizes[new URL(url, window.location.origin).pathname] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export class DataEngine {
   private constructor(
     private db: duckdb.AsyncDuckDB,
@@ -88,11 +105,22 @@ export class DataEngine {
     private conn: duckdb.AsyncDuckDBConnection,
   ) {}
 
-  static async create(): Promise<DataEngine> {
+  /**
+   * `onProgress`: motor dosyasının (~36 MB, sıkıştırılmış ~9 MB) indirilme ilerlemesi. İlk ziyarette yavaş bağlantıda
+   * uzun sürebilir; sonraki açılışlarda tarayıcı önbelleğinden gelir.
+   */
+  static async create(onProgress?: (p: EngineProgress) => void): Promise<DataEngine> {
     const bundle = await duckdb.selectBundle(BUNDLES);
+    const expected = onProgress ? expectedSize(bundle.mainModule) : Promise.resolve(null);
     const worker = new Worker(bundle.mainWorker!);
     const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
-    await db.instantiate(bundle.mainModule);
+    let total: number | null = null;
+    void expected.then((n) => (total = n));
+    await db.instantiate(bundle.mainModule, null, (p) => {
+      // Sıkıştırılmış yanıtta bytesTotal 0 gelir; sayılan baytlar açılmış hâldir, toplam da açılmış boyuttur.
+      const known = p.bytesTotal > p.bytesLoaded ? p.bytesTotal : total;
+      onProgress?.({ loaded: p.bytesLoaded, total: known && known >= p.bytesLoaded ? known : null });
+    });
     await db.open({
       query: { castBigIntToDouble: true, castDecimalToDouble: true, castTimestampToDate: true },
     });

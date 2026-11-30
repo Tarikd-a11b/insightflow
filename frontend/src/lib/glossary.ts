@@ -54,6 +54,31 @@ export function sanitizeGlossary(raw: unknown): GlossaryEntry[] {
   return out;
 }
 
+const FOLD: Record<string, string> = { I: "ı", İ: "i", â: "a", î: "i", û: "u", Â: "a", Î: "i", Û: "u" };
+
+function words(text: string): string[] {
+  const folded = [...text].map((ch) => FOLD[ch] ?? ch).join("").toLocaleLowerCase("tr-TR");
+  return folded.match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/**
+ * Terimin her kelimesi metinde bir kelimenin başında geçiyor mu? Türkçe çekim ekleri için önek eşleşmesi:
+ * "büyük sipariş" ↔ "büyük siparişlerin". backend/src/insightflow/llm.py içindeki `term_in_text` ile aynı kural.
+ */
+export function termInText(term: string, text: string): boolean {
+  const ws = words(text);
+  return words(term).every((t) => ws.some((w) => w.startsWith(t)));
+}
+
+/**
+ * Yalnızca soruda (veya takip zincirindeki önceki sorularda) geçen terimler gönderilir. Ölçüm: bütün sözlük
+ * gönderildiğinde model alakasız tanımları da uyguluyordu ("toplam ciro" sorusuna "net ciro" tanımı).
+ */
+export function relevantGlossary(glossary: GlossaryEntry[], question: string, history: { question: string }[] = []): GlossaryEntry[] {
+  const text = [question, ...history.map((h) => h.question)].join(" ");
+  return glossary.filter((g) => termInText(g.term, text));
+}
+
 const STORAGE_PREFIX = "insightflow.glossary.v1:";
 
 /** Gizli pencerede veya engellenmiş site verisinde depolama atabilir; o zaman sözlük oturumluk kalır. */

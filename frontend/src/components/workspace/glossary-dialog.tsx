@@ -90,7 +90,7 @@ export function GlossaryDialog({
             <p className="text-sm text-muted-foreground">
               Şirketinde bir terim özel bir anlam taşıyorsa burada tanımla. Örneğin &ldquo;aktif müşteri&rdquo; senin için &ldquo;son 90
               günde sipariş veren&rdquo; demekse, model bu tanımı kendi tahmini yerine uygular.{" "}
-              <span className="text-foreground">Tanımlar her soruda şemayla birlikte modele gider; veri satırı gitmez.</span>
+              <span className="text-foreground">Bir terimin tanımı yalnızca o terim soruda geçtiğinde şemayla birlikte modele gider; veri satırı gitmez.</span>
             </p>
           </div>
           <button
@@ -223,7 +223,7 @@ export function GlossaryDialog({
 
         <footer className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
           <span className="mr-auto text-xs text-muted-foreground">
-            {entries.length > 0 ? `Her soruda ${entries.length} tanım gidecek · bu tarayıcıda saklanır` : "Sözlük boş; modele yalnızca şema gider"}
+            {entries.length > 0 ? `${entries.length} terim · yalnızca soruda geçenler gider · bu tarayıcıda saklanır` : "Sözlük boş; modele yalnızca şema gider"}
           </span>
           {entries.length > 0 && (
             <button type="button" onClick={() => onChange([])} className="rounded-md border bg-card px-3 py-1.5 text-sm hover:bg-muted">

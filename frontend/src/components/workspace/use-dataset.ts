@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DataEngine, TableInput } from "@/lib/data/engine";
+import type { DataEngine, EngineProgress, TableInput } from "@/lib/data/engine";
 import { buildCleanSql, type FixableIssue } from "@/lib/data/health";
 import { MAX_EXTRA_TABLES, MIN_COVERAGE, PRIMARY_TABLE, relationshipCandidates, tableNameFromFile, type Relationship } from "@/lib/data/tables";
 import type { QueryResult, TableProfile } from "@/lib/data/types";
@@ -27,7 +27,10 @@ export interface ReadyDataset {
   fixes: Record<string, FixableIssue[]>;
 }
 
-export type DatasetState = { status: "idle" } | { status: "loading"; name: string } | ReadyDataset | { status: "error"; message: string };
+export type DatasetState =
+  | { status: "idle" }
+  | { status: "loading"; name: string; download?: EngineProgress }
+  | ReadyDataset | { status: "error"; message: string };
 
 export interface FileEntry {
   file: File;
@@ -73,9 +76,13 @@ function cleanTable(engine: DataEngine, original: TableProfile, fixes: FixableIs
  * Tüm dosyaları yeni, kilitli bir tarayıcı içi DuckDB örneğine yükler; verilen düzeltmeleri yeniden uygular,
  * tablo profilleri ve ilişkileri döndürür.
  */
-async function buildEngine(inputs: TableInput[], fixes: Record<string, FixableIssue[]> = {}) {
+async function buildEngine(
+  inputs: TableInput[],
+  fixes: Record<string, FixableIssue[]> = {},
+  onProgress?: (p: EngineProgress) => void,
+) {
   const { DataEngine } = await import("@/lib/data/engine");
-  const engine = await DataEngine.create();
+  const engine = await DataEngine.create(onProgress);
   try {
     const loaded = await engine.loadTables(inputs);
     const kept: Record<string, FixableIssue[]> = {};
@@ -138,12 +145,19 @@ export function useDataset() {
     if (entries.length === 0) return;
     const id = ++loadId.current;
     readyRef.current = null;
-    setState({ status: "loading", name: entries[0].displayName ?? entries[0].file.name });
+    const name = entries[0].displayName ?? entries[0].file.name;
+    setState({ status: "loading", name });
     await engineRef.current?.dispose();
     engineRef.current = null;
     try {
       const limited = entries.slice(0, MAX_EXTRA_TABLES + 1);
-      const built = await buildEngine(toInputs(limited));
+      let shown = 0;
+      const built = await buildEngine(toInputs(limited), {}, (download) => {
+        // Bildirim her parçada gelir (~64 KB); ekranı yarım MB'ta bir güncellemek yeter.
+        if (id !== loadId.current || download.loaded - shown < 512 * 1024) return;
+        shown = download.loaded;
+        setState({ status: "loading", name, download });
+      });
       if (id !== loadId.current) {
         await built.engine.dispose();
         return;

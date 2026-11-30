@@ -113,6 +113,7 @@ Ayrıntılar ve yöntem: [`docs/benchmark/README.md`](docs/benchmark/README.md).
 - Yanıtın SQL'i DuckDB'nin kendi ayrıştırıcısıyla (`json_serialize_sql`) ağaca çevrilir. Aynı sorgu, aynı FROM/JOIN ve WHERE ile, bu kez her kategorik sütuna göre de gruplanarak yeniden kurulur (`json_deserialize_sql`). Regex ile SQL kurcalanmaz.
 - Yalnızca toplanabilir ölçülerde çalışır (`SUM`, `COUNT`, `ROUND(SUM(...))`). Ortalama, oran ya da benzersiz sayımın değişimi kategorilere paylaştırılamayacağı için analiz yapılmaz ve nedeni yazılır. CTE, alt sorgu, UNION, HAVING ve DISTINCT de aynı şekilde gerekçeyle reddedilir.
 - Her kırılımın toplamı orijinal sonuçla karşılaştırılır; tutmazsa yanlış bir hikâye anlatmak yerine analiz gösterilmez.
+- **Yarım son dönem:** zaman ifadesi `date_trunc('month' | 'quarter' | 'year', sütun)` ise, aynı FROM/WHERE ile verideki son tarih okunur. Karşılaştırılan son dönem tamamlanmamışsa (ör. veri 10 Aralık'ta bitiyor) analizin üstünde uyarı çıkar. Düşüşün bir kısmı eksik günlerden kaynaklanıyor olabilir.
 - Çıktı: değişimin en büyük kaynağı, ikinci etken, ters yönde hareket eden değer ve her kırılım için artış/düşüş çubukları. Değişim tek bir değerde yoğunlaşmıyorsa bunu söyler.
 - Örnek (e-ticaret demosu, iadeler hariç ciro): Kasım → Aralık 2025'te 2,8 Mn → 2 Mn (−%29,2). Düşüşün %66 kadarı "Yeni" müşteri segmentinden. Değerler Python DuckDB ile ayrıca hesaplanarak doğrulandı.
 
@@ -128,7 +129,7 @@ Ayrıntılar ve yöntem: [`docs/benchmark/README.md`](docs/benchmark/README.md).
 
 ## İş terimleri sözlüğü
 
-Model "riskli müşteri" ya da "büyük sipariş" gibi terimleri genel bir varsayımla yorumlar. Ama bu terimlerin anlamı şirketten şirkete değişir. Kullanıcı terimi sözlükte tanımlar ("riskli müşteri" → "churn olmamış, 30 günden fazla giriş yapmamış, NPS ≤ 6"). Tanımlar her soruda şemanın yanında `glossary` alanıyla gider. Model soruda geçen terimin tanımını birebir uygular ve hangi tanımı kullandığını açıklama cümlesinde söyler.
+Model "riskli müşteri" ya da "büyük sipariş" gibi terimleri genel bir varsayımla yorumlar. Ama bu terimlerin anlamı şirketten şirkete değişir. Kullanıcı terimi sözlükte tanımlar ("riskli müşteri" → "churn olmamış, 30 günden fazla giriş yapmamış, NPS ≤ 6"). Bir terimin tanımı yalnızca o terim soruda (ya da takip zincirindeki önceki sorularda) geçtiğinde, şemanın yanında `glossary` alanıyla gider. Eşleşme Türkçe ekleri tolere eder ("büyük sipariş" ↔ "büyük siparişlerin"). Ön yüz (`relevantGlossary`) ve backend (`relevant_glossary`) aynı kuralı uygular. Model soruda geçen terimin tanımını birebir uygular ve hangi tanımı kullandığını açıklama cümlesinde söyler.
 
 - Gidenler kullanıcının kendi yazdığı metinlerdir, veri satırı gitmez. Şerit ("+ 2 tanım"), soru çubuğu ve "Modele ne gitti?" paneli tanımların gittiğini gösterir.
 - Sözlük bu tarayıcıda, veri seti adına göre saklanır (`src/lib/glossary.ts`). Sunucuda tutulmaz. En fazla 15 terim olabilir (terim 2–40, tanım 3–300 karakter). İstemci ve sunucu aynı sınırları uygular.
@@ -157,16 +158,29 @@ Model "riskli müşteri" ya da "büyük sipariş" gibi terimleri genel bir varsa
 
 | Katman | Komut | Kapsam |
 | --- | --- | --- |
-| Backend | `uv run pytest` | 138 test: doğrulayıcı saldırı korpusu, ek tablolarla JOIN ve izin listesi, API ve tablo/ilişki doğrulaması, özet toplulaştırma kuralı (JOIN/UNION dahil), örnek değer, sözlük ve takip geçmişi sınırları, hata temizleme, istek sınırı |
-| Frontend birim | `npm test` | 126 test: grafik seçici, profil, öneri soruları, tablo adı ve ilişki adayları, keşif cümleleri ve plan seçimi, örnek değer adayları, sözlük doğrulama ve saklama, takip bağlamı zinciri, onarım döngüsü, giden istek kaydı, pano deposu (özet güncelleme dahil), backend uyanma izleyicisi, cevap cümlesi, "neden değişti?" (gerçek DuckDB sorgu ağaçlarıyla uygunluk kararları, katkı hesabı, toplam doğrulaması), veri sağlığı (gerçek DuckDB-WASM ile tarama ve temiz görünüm) |
-| Uçtan uca | `npm run test:e2e` | 23 senaryo, gerçek Chromium + gerçek DuckDB-WASM (backend taklit edilir): dış istek yok, API aynı alan adından, veri sızıntısı yok, iki tablolu JOIN ve dosya ekleme/çıkarma, model çağrısız keşif, takip soruları, onaylı örnek değerler, iş terimleri sözlüğü, motor kilidi, onarım, özet onayı, pano kalıcılığı, PDF rapor indirme, "neden değişti?" katkı analizi, veri sağlığı düzeltme/geri alma ve modele giden temiz şema, durdurma, uyuyan sunucu, mobil |
-| Model | `uv run python scripts/eval_llm.py` | Gerçek Gemini ile 3 veri setinde 16 soru; SQL gerçek DuckDB'de çalıştırılır (`--with-values`: onaylı örnek değerlerle). Ayrıca `eval_followup.py` (takip) ve `eval_join.py` (çok tablo) |
+| Backend | `uv run pytest` | 155 test: doğrulayıcı saldırı korpusu, ek tablolarla JOIN ve izin listesi, API ve tablo/ilişki doğrulaması, özet toplulaştırma kuralı (JOIN/UNION dahil), örnek değer, sözlük (Türkçe ekli terim eşleşmesi dahil) ve takip geçmişi sınırları, kod bloğuna sarılı model yanıtı, değerlendirme karşılaştırıcısı, hata temizleme, istek sınırı |
+| Frontend birim | `npm test` | 137 test: grafik seçici, profil, öneri soruları, tablo adı ve ilişki adayları, keşif cümleleri ve plan seçimi, örnek değer adayları, sözlük doğrulama ve saklama, takip bağlamı zinciri, onarım döngüsü, giden istek kaydı, pano deposu (özet güncelleme dahil), backend uyanma izleyicisi, cevap cümlesi, "neden değişti?" (gerçek DuckDB sorgu ağaçlarıyla uygunluk kararları, katkı hesabı, toplam doğrulaması, yarım son dönem uyarısı), veri sağlığı (gerçek DuckDB-WASM ile tarama ve temiz görünüm) |
+| Uçtan uca | `npm run test:e2e` | 25 senaryo, gerçek Chromium + gerçek DuckDB-WASM (backend taklit edilir): dış istek yok, API aynı alan adından, veri sızıntısı yok, iki tablolu JOIN ve dosya ekleme/çıkarma, model çağrısız keşif, takip soruları, onaylı örnek değerler, iş terimleri sözlüğü, motor kilidi, onarım, özet onayı, pano kalıcılığı, PDF rapor indirme, "neden değişti?" katkı analizi ve yarım ay uyarısı, yavaş bağlantıda motor indirme ilerlemesi, veri sağlığı düzeltme/geri alma ve modele giden temiz şema, durdurma, uyuyan sunucu, mobil |
+| Model | `uv run python scripts/eval_llm.py` | Gerçek Gemini ile 4 veri setinde 36 soru. Model SQL'i gerçek DuckDB'de çalıştırılır ve sonuç, elle yazılmış referans SQL'in sonucuyla otomatik karşılaştırılır (`--values`, `--glossary`, `--no-loop` ile yapılandırma). Ayrıca `eval_followup.py` (takip) ve `eval_join.py` (çok tablo) |
 
-Son model değerlendirmesi (15.09.2026, gemini-3.5-flash-lite, 16 soru): **14 doğru sonuç, 1 doğru red** ("yarın dolar kaç olacak"), **1 yanlış red** ("aylık net kâr"), 0 çalışmayan SQL.
+### Model değerlendirmesi (30.11.2026)
 
-Yanlış red, yalnızca şema gönderme kararının bilinen bedeli: model `islem_turu` sütununda "Gelir/Gider" değerleri olduğunu göremiyor. Önceki koşularda aynı soruyu doğru yanıtlamıştı, yani sonuç koşudan koşuya değişebiliyor.
+Soru seti `scripts/eval_cases.py` dosyasında. 36 sorunun 27'si genel, 9'u bir iş terimine dayanıyor ("riskli müşteri", "net ciro", "sabit gider"…), 2'si veriyle yanıtlanamıyor ("yarın dolar kaç olacak"). Her sorunun elle yazılmış bir referans SQL'i var. Karşılaştırıcı (`compare`, testi `tests/test_eval_compare.py`) sütun adı ve sırasından bağımsız çalışır. Oranın 0–1 ya da yüzde olarak verilmesini ve yuvarlamayı tolere eder. Satır sayısı ve değerler tutmalıdır. Sonuçların hepsi `docs/eval/*.json` dosyalarında.
 
-**Onaylı örnek değerlerle** (`--with-values`, aynı gün, aynı 16 soru): **15 doğru sonuç, 1 doğru red, 0 yanlış red**. "Aylık net kâr" doğru çizgi grafiğe dönüştü; "mobil ve web" karşılaştırması tam değer adlarıyla filtrelendi. Tek koşuluk bir ölçüm; model sonuçları koşudan koşuya değişebilir.
+| Yapılandırma | Toplam | Genel (27) | Sözlük soruları (9) |
+| --- | --- | --- | --- |
+| Yalın şema (yalnızca sütun adı ve tipi) | 27/36 | 26/27 | 1/9 |
+| + onaylı örnek değerler | 27/36 | 26/27 | 1/9 |
+| + örnek değerler + sözlük (**tam sistem**) | **34/36** | 26/27 | **8/9** |
+| Tam sistem, self-correction kapalı | 35/36 | 26/27 | 9/9 |
+
+- **Sözlüğün etkisi:** sözlük sorularında 1/9 → 8–9/9. Sözlük olmadan model terimi kendisi tanımlıyor ve SQL yine hatasız çalışıyor, yani yanlış cevap fark edilmeden kullanıcıya gidiyor. Örneğin "riskli müşteri" için 31 yerine 1.594 müşteri döndü. "Kampanya dönemi" ise reddedildi.
+- **İlk sürümde bulunan hata:** sözlüğün tamamı her soruyla gidiyordu. Model "toplam ciro" sorusuna "net ciro" tanımını uyguladı ve genel sorular 26/27'den 21/27'ye düştü. Artık yalnızca soruda (veya takip zincirinde) geçen terimler gönderiliyor (`relevant_glossary`, Türkçe ekleri tolere eden önek eşleşmesi). Genel sorular yeniden 26/27.
+- **Self-correction ablation:** dört yapılandırmada toplam 144 soruda doğrulayıcı geri beslemesi ve çalışma hatası onarımı **bir kez bile devreye girmedi** (0 ek model çağrısı, 0 onarım). Tam sistem ile döngü kapalı arasındaki 1 soruluk fark (m06) koşudan koşuya değişkenliktir. Döngü iki koşuda da hiç çalışmadı. Yani şu anki modelle döngü bir güvenlik ağı olarak duruyor, doğruluğa ölçülebilir bir katkısı yok. Eylülde ise başka bir modelin kesik SQL döndürmesini yakalamıştı (aşağıda). Daha zayıf bir modelle karşılaştırma denendi ama yapılamadı: `gemini-2.5-flash-lite` yeni kullanıcılara kapalı, Gemma modelleri ölçüm günü yoğunluktan yanıt vermedi (503).
+- **Kalan hatalar gerçek model hataları:** m03 ("şehir bazında kayıtlı müşteri sayısı") her yapılandırmada gereksiz bir JOIN kuruyor ve sipariş vermemiş müşterileri sayım dışı bırakıyor. m06 bazı koşularda HAVING koşulunu müşteri yerine segment düzeyinde uyguluyor.
+- **Sınırlar:** tek bir model ailesi, tek gün, yapılandırma başına tek koşu. Sorular sentetik demo verisi üzerinde ve tek anlamlı yazıldı. Belirsiz soruların nasıl yorumlandığı bu ölçümün konusu değil.
+
+Önceki ölçüm (15.09.2026, 16 soru, yalnızca "SQL çalıştı mı" denetimiyle): 14 doğru sonuç, 1 doğru red, 1 yanlış red ("aylık net kâr"). Örnek değerlerle 15 doğru, 1 doğru red.
 
 Bir model, JSON içinde çift tırnaklı sütun adını kaçıramayıp kesik SQL döndürdü. Çözüm olarak sade adlar tırnaksız yazdırılıyor ve reddedilen turlardan sonra model zinciri kaydırılıyor. Bu hatayı yakalayan iki soru sete eklendi.
 

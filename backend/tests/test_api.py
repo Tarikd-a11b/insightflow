@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from insightflow import main
-from insightflow.llm import PreviousAttempt, QueryContext, build_user_content
+from insightflow.llm import PreviousAttempt, QueryContext, build_user_content, strip_code_fence, term_in_text
 from insightflow.ratelimit import SlidingWindowLimiter
 from insightflow.sanitize import sanitize_error
 from insightflow.schemas import ColumnSchema, LlmSqlOutput
@@ -290,3 +290,41 @@ def test_glossary_validation(client, glossary):
     use(FakeGenerator(ok("SELECT 1 AS x FROM data")))
     res = client.post("/sql", json={"question": "Soru?", "columns": COLUMNS, "glossary": glossary})
     assert res.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "term, text, expected",
+    [
+        ("büyük sipariş", "Büyük siparişlerin iade oranı nedir?", True),
+        ("kampanya dönemi", "Kampanya döneminde kanal bazında ciro", True),
+        ("net ciro", "Aylara göre toplam ciro nasıl değişti?", False),
+        ("riskli müşteri", "30 günden fazla giriş yapmayan kaç müşteri var?", False),
+        ("MRR", "Plan bazında mrr nedir?", True),
+        ("net kâr", "Aylık NET KAR nasıl değişti?", True),
+        ("İade", "iadeler", True),
+    ],
+)
+def test_term_matching_allows_turkish_suffixes(term, text, expected):
+    assert term_in_text(term, text) is expected
+
+
+def test_only_terms_in_question_or_history_reach_model(client):
+    glossary = [
+        {"term": "net ciro", "definition": "İade edilmeyen siparişlerin toplamı."},
+        {"term": "riskli müşteri", "definition": "30 günden uzun giriş yapmayan müşteri."},
+    ]
+    gen = use(FakeGenerator(ok("SELECT 1 AS x FROM data"), ok("SELECT 1 AS x FROM data")))
+    client.post("/sql", json={"question": "Aylık toplam ciro?", "columns": COLUMNS, "glossary": glossary})
+    assert "glossary" not in json.loads(build_user_content(gen.calls[0][0]))
+    history = [{"question": "Kaç riskli müşteri var?", "sql": "SELECT 1"}]
+    client.post("/sql", json={"question": "Bunu şehre göre kır", "columns": COLUMNS, "glossary": glossary, "history": history})
+    sent = json.loads(build_user_content(gen.calls[1][0]))["glossary"]
+    assert [g["term"] for g in sent] == ["riskli müşteri"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ['{"a": 1}', '```json\n{"a": 1}\n```', '```\n{"a": 1}\n```\n', '  ```json{"a": 1}```'],
+)
+def test_code_fence_is_stripped(raw):
+    assert json.loads(strip_code_fence(raw)) == {"a": 1}

@@ -6,7 +6,7 @@ import { ApiError, checkHealth, toColumnPayload, type HistoryItem, type SchemaPa
 import { ask } from "@/lib/ask";
 import { generateAutoDashboard } from "@/lib/dashboard-generator";
 import { demoGlossary } from "@/lib/demo";
-import { loadGlossary, saveGlossary, type GlossaryEntry } from "@/lib/glossary";
+import { loadGlossary, relevantGlossary, saveGlossary, type GlossaryEntry } from "@/lib/glossary";
 import { suggestJoinQuestions, suggestQuestions } from "@/lib/data/questions";
 import { PRIMARY_TABLE, relationshipPayload } from "@/lib/data/tables";
 import { countSharedValues, MAX_SHARED_VALUES, type SharedValues } from "@/lib/data/sample-values";
@@ -131,6 +131,9 @@ export function Workspace() {
   const contextId = contextChoice.mode === "none" ? null : contextChoice.mode === "turn" ? contextChoice.id : autoContextId;
   const contextQuestion = contextId === null ? null : (turns.find((t) => t.id === contextId)?.question ?? null);
   const inputLocked = health === "unreachable" || health === "unconfigured";
+  // Soru çubuğundaki iddia yazılan soruya göre güncellenir: yalnızca soruda geçen terimler gider.
+  const questionTerms = relevantGlossary(glossary, question, buildHistory(contextTurns, contextId)).length;
+
 
   useEffect(() => {
     if (!sideOpen) return;
@@ -226,14 +229,14 @@ export function Workspace() {
     if (q.length < 2 || busy || !ready || !engine.current || inputLocked) return;
 
     const id = nextId.current++;
+    const history = buildHistory(contextTurns, contextId);
     const schema: SchemaPayload = {
       columns: toColumnPayload(ready.profile.columns, sharedValues),
       tables: extraTables.map((t) => ({ name: t.table, columns: toColumnPayload(t.columns, sharedValues, `${t.table}.`) })),
       relationships: relationshipPayload(ready.relationships),
-      glossary,
+      glossary: relevantGlossary(glossary, q, history),
     };
     const waking = healthRef.current === "waking";
-    const history = buildHistory(contextTurns, contextId);
     const parentId = history.length ? (contextId ?? undefined) : undefined;
     setTurns((all) => [...all, { id, question: q, parentId, step: { kind: waking ? "waiting" : "writing" }, outcome: null }]);
     setSideOpen(false);
@@ -396,6 +399,7 @@ export function Workspace() {
             <DatasetPicker
               onFiles={(entries) => void load(entries)}
               loadingName={state.status === "loading" ? state.name : null}
+              download={state.status === "loading" ? state.download : undefined}
               error={state.status === "error" ? state.message : null}
               pinCount={pins?.length ?? 0}
               onOpenBoard={() => setBoardOnly(true)}
@@ -761,7 +765,7 @@ export function Workspace() {
                   <ShieldCheck className="size-3.5 text-local shrink-0" />
                   <span>
                     Yapay zekâya yalnızca <span className="font-semibold text-outbound">{totalColumns} sütun şeması</span>
-                    {glossary.length > 0 && <> ve <span className="font-semibold text-outbound">{glossary.length} sözlük tanımı</span></>} gider. Ham veri cihazınızda kalır.
+                    {questionTerms > 0 && <> ve <span className="font-semibold text-outbound">{questionTerms} sözlük tanımı</span></>} gider. Ham veri cihazınızda kalır.
                   </span>
                 </div>
 

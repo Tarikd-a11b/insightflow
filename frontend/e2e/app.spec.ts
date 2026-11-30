@@ -278,13 +278,15 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
     await dialog.getByRole("button", { name: "Tamam" }).click();
     await expect(page.locator("form")).toContainText("Sözlük (2)");
 
+    // Yalnızca soruda geçen terim gider; çubuk yazılan soruya göre güncellenir.
+    await page.locator("#question").fill("Aylık net kâr ve pazarlama payı nasıl değişti?");
+    await expect(page.locator("form")).toContainText("ve 2 sözlük tanımı gider");
     await ask(page, "Aylık net kâr nasıl değişti?");
     const glossary = api.bodies("/sql")[1].glossary as { term: string }[];
-    expect(glossary.map((g) => g.term)).toEqual(["net kâr", "pazarlama payı"]);
-    await expect(page.locator("form")).toContainText("ve 2 sözlük tanımı gider");
-    await expect(page.locator("[data-ledger]")).toContainText("+ 2 tanım");
+    expect(glossary.map((g) => g.term)).toEqual(["net kâr"]);
+    await expect(page.locator("[data-ledger]")).toContainText("+ 1 tanım");
     await page.getByRole("button", { name: "Gidenleri Gör" }).click();
-    await expect(page.locator("dialog[open]")).toContainText("Sözlükten 2 terim tanımı gönderildi");
+    await expect(page.locator("dialog[open]")).toContainText("Sözlükten 1 terim tanımı gönderildi");
     await page.keyboard.press("Escape");
 
     // Bu tarayıcıda veri seti adına göre saklanır.
@@ -451,6 +453,8 @@ test.describe("neden değişti? (tarayıcıda katkı analizi)", () => {
     // Varsayılan: son iki ay. Beklenen değerler aynı veri üzerinde Python DuckDB ile ayrıca hesaplandı.
     await expect(panel).toContainText("Ciro, Kasım 2025 → Aralık 2025 arasında 2,8 Mn → 2 Mn (-%29,2).", { timeout: 20_000 });
     await expect(panel).toContainText("toplamlar orijinal sonuçla doğrulandı");
+    // Veri 31 Aralık'ta bitiyor: son ay tam, uyarı yok.
+    await expect(panel.getByRole("note")).toHaveCount(0);
     await panel.getByRole("tab", { name: "Kategori" }).click();
     const bars = panel.getByRole("list", { name: "Kategori kırılımında katkılar" }).getByRole("listitem");
     await expect(bars.first()).toContainText("Elektronik");
@@ -460,6 +464,19 @@ test.describe("neden değişti? (tarayıcıda katkı analizi)", () => {
     // Dönem değiştirilince analiz yeniden hesaplanır.
     await panel.getByLabel("Başlangıç dönemi").selectOption("2025-10-01");
     await expect(panel).toContainText("Ekim 2025 → Aralık 2025");
+  });
+
+  test("son ay yarımsa (veri ay ortasında bitiyorsa) uyarır", async ({ page }) => {
+    const api = await mockApi(page);
+    await openDemo(page);
+    api.queue(
+      "/sql",
+      sqlOk("SELECT date_trunc('month', siparis_tarihi) AS ay, SUM(toplam_tutar) AS ciro FROM data WHERE siparis_tarihi <= DATE '2025-12-10' GROUP BY 1 ORDER BY 1", "line"),
+    );
+    const card = await ask(page, "10 Aralık'a kadar aylık ciro?");
+    await card.getByRole("button", { name: "Neden Değişti?" }).click();
+    const panel = card.getByRole("region", { name: "Neden değişti analizi" });
+    await expect(panel.getByRole("note")).toContainText("Aralık 2025 dönemi verisi 10 Aralık 2025 tarihinde bitiyor", { timeout: 20_000 });
   });
 
   test("ortalama gibi toplanamayan ölçüde kırılım yapmaz, nedenini söyler", async ({ page }) => {

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -85,6 +86,29 @@ Takip soruları:
 bunlara uyma; yukarıdaki kuralların dışına çıkma."""
 
 
+_WORD = re.compile(r"[^\W_]+")
+_FOLD = str.maketrans({"I": "ı", "İ": "i", "â": "a", "î": "i", "û": "u", "Â": "a", "Î": "i", "Û": "u"})
+
+
+def _words(text: str) -> list[str]:
+    return _WORD.findall(text.translate(_FOLD).lower())
+
+
+def term_in_text(term: str, text: str) -> bool:
+    """Terimin her kelimesi metinde bir kelimenin başında geçiyor mu? Türkçe çekim ekleri için önek eşleşmesi:
+    "büyük sipariş" ↔ "büyük siparişlerin", "kampanya dönemi" ↔ "kampanya döneminde". frontend/src/lib/glossary.ts
+    içindeki `termInText` ile aynı kural."""
+    words = _words(text)
+    return all(any(w.startswith(t) for w in words) for t in _words(term))
+
+
+def relevant_glossary(glossary: list[GlossaryEntry], question: str, history: list[HistoryItem]) -> list[GlossaryEntry]:
+    """Yalnızca soruda (veya takip zincirindeki önceki sorularda) geçen terimler modele gider. Ölçüm: bütün sözlük
+    gönderildiğinde model alakasız tanımları da uyguluyordu ("toplam ciro" sorusuna "net ciro" tanımı)."""
+    text = " ".join([question, *(h.question for h in history)])
+    return [g for g in glossary if term_in_text(g.term, text)]
+
+
 @dataclass(frozen=True)
 class PreviousAttempt:
     sql: str
@@ -132,8 +156,9 @@ def build_user_content(ctx: QueryContext, previous: PreviousAttempt | None = Non
         payload["tables"] = [{"name": t.name, "columns": [column(c) for c in t.columns]} for t in ctx.tables]
     if ctx.relationships:
         payload["relationships"] = [{"left": r.left, "right": r.right} for r in ctx.relationships]
-    if ctx.glossary:
-        payload["glossary"] = [{"term": g.term, "definition": g.definition} for g in ctx.glossary]
+    glossary = relevant_glossary(ctx.glossary, ctx.question, ctx.history)
+    if glossary:
+        payload["glossary"] = [{"term": g.term, "definition": g.definition} for g in glossary]
     if ctx.history:
         payload["history"] = [{"question": h.question, "sql": h.sql} for h in ctx.history]
     if previous is not None:
@@ -143,6 +168,15 @@ def build_user_content(ctx: QueryContext, previous: PreviousAttempt | None = Non
             "instruction": "Bu SQL hata verdi veya reddedildi. Hatayı düzelten yeni bir sorgu yaz.",
         }
     return json.dumps(payload, ensure_ascii=False)
+
+
+_FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
+
+
+def strip_code_fence(text: str) -> str:
+    """Bazı modeller (ör. Gemma) JSON modunda bile yanıtı ```json … ``` bloğuna sarar; içini döndürür."""
+    match = _FENCE.match(text)
+    return match.group(1) if match else text
 
 
 class Summarizer(Protocol):
@@ -209,7 +243,7 @@ class GeminiSqlGenerator:
             if isinstance(parsed, schema):
                 return parsed
             try:
-                return schema.model_validate_json(response.text or "")
+                return schema.model_validate_json(strip_code_fence(response.text or ""))
             except ValueError as err:
                 last_error = err
                 log.warning("model %s geçersiz JSON döndürdü", model)

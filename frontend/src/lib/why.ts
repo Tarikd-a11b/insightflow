@@ -49,8 +49,14 @@ export interface Dimension {
   ref: [string, string];
 }
 
+/** Zaman sütunu date_trunc('month'|'quarter'|'year', sütun) ise: aynı FROM/WHERE ile verideki son tarihi soran sorgu. */
+export interface LatestPlan {
+  unit: "month" | "quarter" | "year";
+  build: () => Node;
+}
+
 export type BreakdownPlan =
-  | { ok: true; dims: Dimension[]; build: (dim: Dimension) => Node }
+  | { ok: true; dims: Dimension[]; build: (dim: Dimension) => Node; latest: LatestPlan | null }
   | { ok: false; reason: string };
 
 const ADDITIVE = new Set(["sum", "count", "count_star"]);
@@ -147,7 +153,44 @@ export function planBreakdown(parsed: unknown, timeCol: string, valueCol: string
     return tree as unknown as Node;
   };
 
-  return { ok: true, dims: dims.slice(0, MAX_DIMS), build };
+  return { ok: true, dims: dims.slice(0, MAX_DIMS), build, latest: latestPlan(parsed, timeExpr) };
+}
+
+const TRUNC_UNITS = new Set(["month", "quarter", "year"]);
+export const LATEST_KEY = "__son";
+
+function latestPlan(parsed: Node, timeExpr: Node): LatestPlan | null {
+  if (timeExpr.class !== "FUNCTION" || String(timeExpr.function_name).toLowerCase() !== "date_trunc") return null;
+  const [unitNode, column] = (timeExpr.children as Node[] | undefined) ?? [];
+  const unit = String(((unitNode?.value as Node | undefined)?.value as string | undefined) ?? "").toLowerCase();
+  if (unitNode?.class !== "CONSTANT" || !TRUNC_UNITS.has(unit) || column?.class !== "COLUMN_REF") return null;
+  return {
+    unit: unit as LatestPlan["unit"],
+    build: () => {
+      const tree = clone(parsed) as { statements: { node: Node }[] };
+      const n = tree.statements[0].node;
+      n.select_list = [{ ...clone(timeExpr), function_name: "max", children: [clone(column)], alias: LATEST_KEY }];
+      n.group_expressions = [];
+      n.group_sets = [];
+      n.aggregate_handling = "STANDARD_HANDLING";
+      n.modifiers = [];
+      return tree as unknown as Node;
+    },
+  };
+}
+
+/**
+ * Son dönem yarımsa (ör. veri 10 Aralık'ta bitiyor ama Aralık bütün ay gibi karşılaştırılıyor) uyarı cümlesi döner.
+ * `periodStart` dönemin başı (YYYY-MM-DD), `lastDate` o dönemdeki en son kaydın tarihi.
+ */
+export function partialPeriodNote(unit: LatestPlan["unit"], periodStart: string, lastDate: string, label: string): string | null {
+  const start = new Date(`${periodStart.slice(0, 10)}T00:00:00Z`);
+  const last = new Date(`${lastDate.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(last.getTime())) return null;
+  const months = unit === "month" ? 1 : unit === "quarter" ? 3 : 12;
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 0));
+  if (last >= end || last < start) return null;
+  return `Dikkat: ${label} dönemi verisi ${dayFmt.format(last)} tarihinde bitiyor; dönem tamamlanmadığı için değişimin bir kısmı eksik günlerden kaynaklanıyor olabilir.`;
 }
 
 /* ---------- Katkı hesabı ---------- */
@@ -272,6 +315,8 @@ export type WhyOutcome =
       before: number;
       after: number;
       ms: number;
+      /** Karşılaştırılan son dönem yarımsa uyarı. */
+      caveat?: string;
     }
   | { ok: false; reason: string };
 
@@ -319,5 +364,19 @@ export async function explainChange(
   breakdowns.sort((a, b) => b.topShare - a.topShare);
   const label = (p: string) => periodLabel(p, result.rows.map((r) => String(r[timeCol])));
   const story = describeWhy(valueCol, label(from), label(to), before, after, after === before ? null : breakdowns[0]);
-  return { ok: true, story, breakdowns, before, after, ms: Math.round(performance.now() - started) };
+  // Yalnızca serinin son dönemi yarım olabilir; seçilen dönemlerden biri o ise verideki son tarihe bakılır.
+  let caveat: string | undefined;
+  const lastPeriod = [...result.rows.map((r) => String(r[timeCol]))].sort().at(-1);
+  if (plan.latest && lastPeriod && (to === lastPeriod || from === lastPeriod)) {
+    try {
+      const rows = (await runner.query(await runner.renderSql(plan.latest.build()))).rows;
+      const last = rows[0]?.[LATEST_KEY];
+      if (last !== null && last !== undefined) {
+        caveat = partialPeriodNote(plan.latest.unit, lastPeriod, String(last), label(lastPeriod)) ?? undefined;
+      }
+    } catch {
+      // Uyarı yardımcı bilgidir; okunamazsa analiz yine gösterilir.
+    }
+  }
+  return { ok: true, story, breakdowns, before, after, ms: Math.round(performance.now() - started), ...(caveat ? { caveat } : {}) };
 }

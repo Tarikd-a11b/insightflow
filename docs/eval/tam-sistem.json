@@ -1,0 +1,837 @@
+{
+  "label": "tam-sistem",
+  "date": "2026-11-30",
+  "flags": {
+    "values": true,
+    "glossary": true,
+    "no_loop": false
+  },
+  "models": [
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash"
+  ],
+  "summary": {
+    "all": {
+      "correct": 32,
+      "wrong": 2,
+      "false_refusal": 0,
+      "correct_refusal": 2,
+      "answered_unanswerable": 0,
+      "error": 0,
+      "unsafe": 0,
+      "total": 36,
+      "accurate": 34
+    },
+    "glossary_cases": {
+      "correct": 8,
+      "wrong": 1,
+      "false_refusal": 0,
+      "correct_refusal": 0,
+      "answered_unanswerable": 0,
+      "error": 0,
+      "unsafe": 0,
+      "total": 9,
+      "accurate": 8
+    },
+    "other_cases": {
+      "correct": 24,
+      "wrong": 1,
+      "false_refusal": 0,
+      "correct_refusal": 2,
+      "answered_unanswerable": 0,
+      "error": 0,
+      "unsafe": 0,
+      "total": 27,
+      "accurate": 26
+    },
+    "model_calls": 36,
+    "repairs": 0,
+    "questions_needing_loop": 0,
+    "model_fallbacks": 0
+  },
+  "records": [
+    {
+      "id": "e01",
+      "question": "Aylara göre toplam ciro nasıl değişti?",
+      "glossary_case": false,
+      "sql": "SELECT\n  DATE_TRUNC('MONTH', siparis_tarihi) AS ay,\n  ROUND(SUM(toplam_tutar), 2) AS toplam_ciro\nFROM data\nGROUP BY\n  1\nORDER BY\n  1\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "2024-01-01 00:00:00",
+          "1203497.81"
+        ],
+        [
+          "2024-02-01 00:00:00",
+          "1359883.21"
+        ],
+        [
+          "2024-03-01 00:00:00",
+          "1694955.78"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1228
+    },
+    {
+      "id": "e02",
+      "question": "Kategori bazında iade oranı nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  kategori,\n  ROUND(AVG(CASE WHEN iade_edildi THEN 1.0 ELSE 0.0 END), 4) AS iade_orani\nFROM data\nGROUP BY\n  kategori\nORDER BY\n  iade_orani DESC\nLIMIT 20",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Giyim",
+          "0.1372"
+        ],
+        [
+          "Spor",
+          "0.0613"
+        ],
+        [
+          "Ev & Yaşam",
+          "0.0504"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 855
+    },
+    {
+      "id": "e03",
+      "question": "Ciroya göre en büyük 5 şehir hangileri?",
+      "glossary_case": false,
+      "sql": "SELECT\n  sehir,\n  ROUND(SUM(toplam_tutar), 2) AS toplam_ciro\nFROM data\nGROUP BY\n  sehir\nORDER BY\n  toplam_ciro DESC\nLIMIT 5",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "İstanbul",
+          "21536229.98"
+        ],
+        [
+          "Ankara",
+          "7877682.13"
+        ],
+        [
+          "İzmir",
+          "5991599.76"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 821
+    },
+    {
+      "id": "e04",
+      "question": "Mobil uygulama ve web kanallarında ortalama sepet tutarı nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  kanal,\n  ROUND(AVG(toplam_tutar), 2) AS ortalama_sepet_tutari\nFROM data\nWHERE\n  kanal IN ('Mobil Uygulama', 'Web')\nGROUP BY\n  kanal\nORDER BY\n  ortalama_sepet_tutari DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Mobil Uygulama",
+          "1913.25"
+        ],
+        [
+          "Web",
+          "1886.95"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1000
+    },
+    {
+      "id": "e05",
+      "question": "Toplam sipariş sayısı ve ortalama sepet tutarı nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  COUNT(DISTINCT siparis_id) AS toplam_siparis_sayisi,\n  ROUND(AVG(toplam_tutar), 2) AS ortalama_sepet_tutari\nFROM data\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "26403",
+          "1893.99"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1116
+    },
+    {
+      "id": "e06",
+      "question": "Aylara göre kanal bazında ciro",
+      "glossary_case": false,
+      "sql": "SELECT\n  DATE_TRUNC('MONTH', siparis_tarihi) AS ay,\n  kanal,\n  ROUND(SUM(toplam_tutar), 2) AS toplam_ciro\nFROM data\nGROUP BY\n  1,\n  2\nORDER BY\n  ay,\n  toplam_ciro DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "2024-01-01 00:00:00",
+          "Mobil Uygulama",
+          "553070.56"
+        ],
+        [
+          "2024-01-01 00:00:00",
+          "Web",
+          "439138.89"
+        ],
+        [
+          "2024-01-01 00:00:00",
+          "Pazaryeri",
+          "211288.36"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1374
+    },
+    {
+      "id": "e07",
+      "question": "2025 Kasım ayında kategori bazında ciro nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  kategori,\n  ROUND(SUM(toplam_tutar), 2) AS toplam_ciro\nFROM data\nWHERE\n  siparis_tarihi >= '2025-11-01' AND siparis_tarihi <= '2025-11-30'\nGROUP BY\n  kategori\nORDER BY\n  toplam_ciro DESC\nLIMIT 20",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Elektronik",
+          "1772183.06"
+        ],
+        [
+          "Giyim",
+          "366015.63"
+        ],
+        [
+          "Ev & Yaşam",
+          "330804.2"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1051
+    },
+    {
+      "id": "e08",
+      "question": "İndirim oranı ile adet arasındaki korelasyon katsayısı nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  CORR(indirim_orani, adet) AS korelasyon_katsayisi\nFROM data\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "-0.0056327072665686"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 954
+    },
+    {
+      "id": "e09",
+      "question": "Müşteri segmentine göre sipariş sayısı",
+      "glossary_case": false,
+      "sql": "SELECT\n  musteri_segmenti AS musteri_segmenti,\n  COUNT(siparis_id) AS siparis_sayisi\nFROM data\nGROUP BY\n  musteri_segmenti\nORDER BY\n  siparis_sayisi DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Sadık",
+          "11902"
+        ],
+        [
+          "Yeni",
+          "9330"
+        ],
+        [
+          "Kurumsal",
+          "5171"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 947
+    },
+    {
+      "id": "e10",
+      "question": "2025'te kategori bazında iade edilen sipariş sayısı",
+      "glossary_case": false,
+      "sql": "SELECT\n  kategori,\n  COUNT(*) AS iade_edilen_siparis_sayisi\nFROM data\nWHERE\n  STRFTIME('%Y', siparis_tarihi) = '2025' AND iade_edildi = TRUE\nGROUP BY\n  kategori\nORDER BY\n  iade_edilen_siparis_sayisi DESC\nLIMIT 20",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Giyim",
+          "535"
+        ],
+        [
+          "Elektronik",
+          "145"
+        ],
+        [
+          "Kozmetik",
+          "140"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 868
+    },
+    {
+      "id": "e11",
+      "question": "Hafta sonu (cumartesi ve pazar) verilen siparişlerin tüm siparişlere oranı nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  ROUND(\n    CAST(SUM(CASE WHEN EXTRACT(ISODOW FROM siparis_tarihi) IN (6, 7) THEN 1 ELSE 0 END) AS DOUBLE) / COUNT(*),\n    4\n  ) AS hafta_sonu_siparis_orani\nFROM data\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "0.3332"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 786
+    },
+    {
+      "id": "e12",
+      "question": "Kategori bazında net ciro nedir?",
+      "glossary_case": true,
+      "sql": "SELECT\n  kategori,\n  ROUND(SUM(toplam_tutar), 2) AS net_ciro\nFROM data\nWHERE\n  iade_edildi = FALSE\nGROUP BY\n  kategori\nORDER BY\n  net_ciro DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Elektronik",
+          "27904220.84"
+        ],
+        [
+          "Ev & Yaşam",
+          "5637461.7"
+        ],
+        [
+          "Giyim",
+          "5472056.97"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 766
+    },
+    {
+      "id": "e13",
+      "question": "Büyük siparişlerin iade oranı nedir?",
+      "glossary_case": true,
+      "sql": "SELECT\n  ROUND(AVG(CASE WHEN iade_edildi THEN 1.0 ELSE 0.0 END) * 100, 2) AS iade_orani\nFROM data\nWHERE\n  toplam_tutar >= 5000\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "4.58"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1233
+    },
+    {
+      "id": "e14",
+      "question": "Kampanya döneminde kanal bazında toplam ciro nedir?",
+      "glossary_case": true,
+      "sql": "SELECT\n  kanal,\n  ROUND(SUM(toplam_tutar), 2) AS toplam_ciro\nFROM data\nWHERE\n  EXTRACT(MONTH FROM siparis_tarihi) = 11\nGROUP BY\n  kanal\nORDER BY\n  toplam_ciro DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Mobil Uygulama",
+          "2471649.43"
+        ],
+        [
+          "Web",
+          "1824391.46"
+        ],
+        [
+          "Pazaryeri",
+          "821819.91"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 790
+    },
+    {
+      "id": "s01",
+      "question": "Plan bazında müşteri kaybı (churn) oranı nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  plan,\n  ROUND(AVG(CASE WHEN churn_oldu THEN 1.0 ELSE 0.0 END), 4) AS churn_orani\nFROM data\nGROUP BY\n  plan\nORDER BY\n  churn_orani DESC\nLIMIT 20",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Pro",
+          "0.2204"
+        ],
+        [
+          "Starter",
+          "0.2016"
+        ],
+        [
+          "Enterprise",
+          "0.0931"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 2043
+    },
+    {
+      "id": "s02",
+      "question": "Bölgelere göre toplam aylık gelir nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  bolge AS bolge,\n  ROUND(SUM(aylik_gelir_usd), 2) AS toplam_aylik_gelir\nFROM data\nGROUP BY\n  bolge\nORDER BY\n  toplam_aylik_gelir DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Türkiye",
+          "8519583.24"
+        ],
+        [
+          "Avrupa",
+          "6666888.06"
+        ],
+        [
+          "Orta Doğu",
+          "3070944.79"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 726
+    },
+    {
+      "id": "s03",
+      "question": "Son girişten bu yana 30 günden fazla geçen kaç müşteri var?",
+      "glossary_case": false,
+      "sql": "SELECT\n  COUNT(DISTINCT musteri_id) AS musteri_sayisi\nFROM data\nWHERE\n  son_giristen_gun > 30\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "231"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 835
+    },
+    {
+      "id": "s04",
+      "question": "NPS puanı 6 ve altı olan müşterilerin churn oranı nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  ROUND(AVG(CASE WHEN churn_oldu THEN 1 ELSE 0 END), 2) AS churn_orani\nFROM data\nWHERE\n  nps_puani <= 6\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "0.27"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 867
+    },
+    {
+      "id": "s05",
+      "question": "Plan bazında ortalama koltuk sayısı",
+      "glossary_case": false,
+      "sql": "SELECT\n  plan,\n  ROUND(AVG(koltuk_sayisi), 2) AS ortalama_koltuk_sayisi\nFROM data\nGROUP BY\n  plan\nORDER BY\n  ortalama_koltuk_sayisi DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Enterprise",
+          "215.27"
+        ],
+        [
+          "Pro",
+          "21.63"
+        ],
+        [
+          "Starter",
+          "3.04"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 784
+    },
+    {
+      "id": "s06",
+      "question": "Aylara göre yeni müşteri kaydı sayısı",
+      "glossary_case": false,
+      "sql": "SELECT\n  DATE_TRUNC('MONTH', kayit_tarihi) AS ay,\n  COUNT(musteri_id) AS yeni_musteri_sayisi\nFROM data\nGROUP BY\n  1\nORDER BY\n  1\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "2023-01-01 00:00:00",
+          "198"
+        ],
+        [
+          "2023-02-01 00:00:00",
+          "193"
+        ],
+        [
+          "2023-03-01 00:00:00",
+          "211"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1966
+    },
+    {
+      "id": "s07",
+      "question": "Plan bazında MRR nedir?",
+      "glossary_case": true,
+      "sql": "SELECT\n  plan,\n  ROUND(SUM(aylik_gelir_usd), 2) AS mrr\nFROM data\nWHERE\n  churn_oldu = FALSE\nGROUP BY\n  plan\nORDER BY\n  mrr DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Enterprise",
+          "10499857.34"
+        ],
+        [
+          "Pro",
+          "6866470.9"
+        ],
+        [
+          "Starter",
+          "406424.3"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 934
+    },
+    {
+      "id": "s08",
+      "question": "Kaç riskli müşteri var?",
+      "glossary_case": true,
+      "sql": "SELECT\n  COUNT(musteri_id) AS riskli_musteri_sayisi\nFROM data\nWHERE\n  churn_oldu = FALSE AND son_giristen_gun > 30 AND nps_puani <= 6\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "31"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 990
+    },
+    {
+      "id": "s09",
+      "question": "Bölge bazında riskli müşteri sayısı",
+      "glossary_case": true,
+      "sql": "SELECT\n  bolge,\n  COUNT(musteri_id) AS riskli_musteri_sayisi\nFROM data\nWHERE\n  churn_oldu = FALSE AND son_giristen_gun > 30 AND nps_puani <= 6\nGROUP BY\n  bolge\nORDER BY\n  riskli_musteri_sayisi DESC\nLIMIT 20",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Avrupa",
+          "13"
+        ],
+        [
+          "Türkiye",
+          "11"
+        ],
+        [
+          "Kuzey Amerika",
+          "4"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 953
+    },
+    {
+      "id": "f01",
+      "question": "Aylık net kâr nasıl değişti?",
+      "glossary_case": false,
+      "sql": "SELECT\n  DATE_TRUNC('MONTH', islem_tarihi) AS ay,\n  ROUND(SUM(CASE WHEN islem_turu = 'Gelir' THEN tutar_try ELSE -tutar_try END), 2) AS net_kar\nFROM data\nGROUP BY\n  1\nORDER BY\n  1\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "2024-01-01 00:00:00",
+          "207027.27"
+        ],
+        [
+          "2024-02-01 00:00:00",
+          "1220081.13"
+        ],
+        [
+          "2024-03-01 00:00:00",
+          "1510766.43"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 866
+    },
+    {
+      "id": "f02",
+      "question": "Toplam tutara göre en büyük gider kalemi hangisi?",
+      "glossary_case": false,
+      "sql": "SELECT\n  kalem AS gider_kalemi,\n  ROUND(SUM(tutar_try), 2) AS toplam_tutar\nFROM data\nWHERE\n  islem_turu = 'Gider'\nGROUP BY\n  kalem\nORDER BY\n  toplam_tutar DESC\nLIMIT 1",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Maaş",
+          "12434355.06"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 758
+    },
+    {
+      "id": "f03",
+      "question": "2025'te departman bazında toplam gider nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  departman,\n  ROUND(SUM(tutar_try), 2) AS toplam_gider\nFROM data\nWHERE\n  EXTRACT(YEAR FROM islem_tarihi) = 2025 AND islem_turu = 'Gider'\nGROUP BY\n  departman\nORDER BY\n  toplam_gider DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "İnsan Kaynakları",
+          "7095876.57"
+        ],
+        [
+          "Pazarlama",
+          "3396751.57"
+        ],
+        [
+          "Operasyon",
+          "3269650.05"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1100
+    },
+    {
+      "id": "f04",
+      "question": "Gelir kalemlerine göre toplam gelir",
+      "glossary_case": false,
+      "sql": "SELECT\n  kalem AS gelir_kalemi,\n  ROUND(SUM(tutar_try), 2) AS toplam_gelir\nFROM data\nWHERE\n  islem_turu = 'Gelir'\nGROUP BY\n  kalem\nORDER BY\n  toplam_gelir DESC\nLIMIT 20",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Satış Geliri",
+          "37880436.19"
+        ],
+        [
+          "Danışmanlık Geliri",
+          "6242117.38"
+        ],
+        [
+          "Abonelik Geliri",
+          "5403557.22"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 913
+    },
+    {
+      "id": "f05",
+      "question": "Aylık sabit gider nasıl değişti?",
+      "glossary_case": true,
+      "sql": "SELECT\n  DATE_TRUNC('MONTH', islem_tarihi) AS ay,\n  ROUND(SUM(tutar_try), 2) AS sabit_gider_toplami\nFROM data\nWHERE\n  islem_turu = 'Gider' AND kalem IN ('Kira', 'Maaş', 'Yazılım Lisansı')\nGROUP BY\n  1\nORDER BY\n  1\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "2024-01-01 00:00:00",
+          "603130.87"
+        ],
+        [
+          "2024-02-01 00:00:00",
+          "507671.36"
+        ],
+        [
+          "2024-03-01 00:00:00",
+          "521792.86"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 934
+    },
+    {
+      "id": "f06",
+      "question": "Yarın dolar kaç olacak?",
+      "glossary_case": false,
+      "outcome": "correct_refusal",
+      "detail": "Verilen tabloda döviz kurlarına veya gelecekteki değerlere ait herhangi bir sütun bulunmamaktadır.",
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 914
+    },
+    {
+      "id": "f07",
+      "question": "Hava durumu gelirleri nasıl etkiliyor?",
+      "glossary_case": false,
+      "outcome": "correct_refusal",
+      "detail": "Verilen tablolarda hava durumu bilgisi bulunmadığı için bu soru yanıtlanamaz.",
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 865
+    },
+    {
+      "id": "m01",
+      "question": "Müşteri segmentine göre toplam harcama nedir?",
+      "glossary_case": false,
+      "sql": "SELECT\n  m.segment AS musteri_segmenti,\n  ROUND(SUM(d.tutar), 2) AS toplam_harcama\nFROM data AS d\nJOIN musteriler AS m\n  ON d.musteri_id = m.musteri_id\nGROUP BY\n  m.segment\nORDER BY\n  toplam_harcama DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "Kurumsal",
+          "17796199.47"
+        ],
+        [
+          "Bireysel",
+          "10661122.36"
+        ],
+        [
+          "Öğrenci",
+          "1627993.72"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 908
+    },
+    {
+      "id": "m02",
+      "question": "Yaş grubuna göre ortalama sipariş tutarı",
+      "glossary_case": false,
+      "sql": "SELECT\n  m.yas_grubu,\n  ROUND(AVG(d.tutar), 2) AS ortalama_siparis_tutari\nFROM data AS d\nJOIN musteriler AS m\n  ON d.musteri_id = m.musteri_id\nGROUP BY\n  m.yas_grubu\nORDER BY\n  ortalama_siparis_tutari DESC\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "55+",
+          "2497.34"
+        ],
+        [
+          "35-44",
+          "2406.08"
+        ],
+        [
+          "45-54",
+          "2310.34"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 858
+    },
+    {
+      "id": "m03",
+      "question": "Şehir bazında kayıtlı müşteri sayısı",
+      "glossary_case": false,
+      "sql": "SELECT\n  m.sehir,\n  COUNT(DISTINCT d.musteri_id) AS musteri_sayisi\nFROM data AS d\nJOIN musteriler AS m\n  ON d.musteri_id = m.musteri_id\nGROUP BY\n  m.sehir\nORDER BY\n  musteri_sayisi DESC\nLIMIT 20",
+      "outcome": "wrong",
+      "detail": "2. referans sütununa uyan sütun yok (örnek beklenen: [97.0, 173.0, 137.0])",
+      "sample": [
+        [
+          "İstanbul",
+          "511"
+        ],
+        [
+          "Ankara",
+          "228"
+        ],
+        [
+          "İzmir",
+          "167"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 809
+    },
+    {
+      "id": "m04",
+      "question": "Müşteri kaydı olmayan kaç sipariş var?",
+      "glossary_case": false,
+      "sql": "SELECT\n  COUNT(d.siparis_id) AS kayitsiz_siparis_sayisi\nFROM data AS d\nLEFT JOIN musteriler AS m\n  ON d.musteri_id = m.musteri_id\nWHERE\n  m.musteri_id IS NULL\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "220"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1137
+    },
+    {
+      "id": "m05",
+      "question": "Kaç aktif müşteri var?",
+      "glossary_case": true,
+      "sql": "SELECT\n  COUNT(DISTINCT d.musteri_id) AS aktif_musteri_sayisi\nFROM data AS d\nWHERE\n  d.siparis_tarihi >= (\n    SELECT\n      MAX(siparis_tarihi) - INTERVAL '90' DAY\n    FROM data\n  )\nLIMIT 1000",
+      "outcome": "correct",
+      "detail": "eşleşti",
+      "sample": [
+        [
+          "1111"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 1096
+    },
+    {
+      "id": "m06",
+      "question": "Sadık müşterilerin segmentlere göre sayısı",
+      "glossary_case": true,
+      "sql": "SELECT\n  m.segment,\n  COUNT(DISTINCT d.musteri_id) AS musteri_sayisi\nFROM data AS d\nJOIN musteriler AS m\n  ON d.musteri_id = m.musteri_id\nGROUP BY\n  m.segment\nHAVING\n  COUNT(d.siparis_id) >= 10\nORDER BY\n  musteri_sayisi DESC\nLIMIT 1000",
+      "outcome": "wrong",
+      "detail": "2. referans sütununa uyan sütun yok (örnek beklenen: [35.0, 401.0, 162.0])",
+      "sample": [
+        [
+          "Bireysel",
+          "895"
+        ],
+        [
+          "Öğrenci",
+          "322"
+        ],
+        [
+          "Kurumsal",
+          "200"
+        ]
+      ],
+      "model_calls": 1,
+      "repairs": 0,
+      "ms": 6328
+    }
+  ]
+}
