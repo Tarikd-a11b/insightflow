@@ -1,4 +1,5 @@
 import type { ColumnProfile } from "./data/types";
+import type { GlossaryEntry } from "./glossary";
 import { outboundLog, type OutboundKind } from "./outbound-log";
 
 /** Aynı alan adındaki vekil; next.config.ts `/api/*` isteklerini gerçek API'ye iletir. */
@@ -38,6 +39,8 @@ export interface SchemaPayload {
   columns: ColumnPayload[];
   tables?: TablePayload[];
   relationships?: { left: string; right: string }[];
+  /** Kullanıcının yazdığı iş terimi tanımları; veri satırı içermez. */
+  glossary?: GlossaryEntry[];
 }
 
 /** Boş alanlar gövdeye hiç yazılmaz: tek tablolu sorularda istek önceki hâliyle birebir aynı kalır. */
@@ -46,6 +49,7 @@ function schemaBody(schema: SchemaPayload): Record<string, unknown> {
     columns: schema.columns,
     ...(schema.tables?.length ? { tables: schema.tables } : {}),
     ...(schema.relationships?.length ? { relationships: schema.relationships } : {}),
+    ...(schema.glossary?.length ? { glossary: schema.glossary } : {}),
   };
 }
 

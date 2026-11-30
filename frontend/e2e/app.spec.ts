@@ -253,6 +253,46 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
     expect(JSON.stringify(api.bodies("/sql").at(-1))).not.toContain('"values"');
   });
 
+  test("sözlük terimleri soruyla gider, panelde görünür ve sayfa yenilenince geri gelir", async ({ page }) => {
+    const api = await mockApi(page);
+    api.queue("/sql", sqlOk("SELECT 1 AS net_kar FROM data", "kpi"));
+    await openDemo(page, "Gelir & gider");
+
+    // Sözlük boşken gövdede glossary alanı hiç yoktur.
+    await ask(page, "Toplam gider nedir?");
+    expect(api.bodies("/sql")[0]).not.toHaveProperty("glossary");
+
+    await page.getByRole("button", { name: "Sözlük", exact: true }).click();
+    const dialog = page.locator("dialog[open]");
+    // Demo önerisi tek tıkla eklenir; elle yazılan terim de eklenir.
+    await dialog.getByRole("button", { name: /net kâr/ }).click();
+    await dialog.getByLabel("Terim", { exact: true }).fill("pazarlama payı");
+    await dialog.getByLabel("Tanım", { exact: true }).fill("Pazarlama giderinin toplam gidere oranı.");
+    await dialog.getByRole("button", { name: "Ekle" }).click();
+    await expect(dialog.getByRole("list", { name: "Tanımlı terimler" }).locator("li")).toHaveCount(2);
+    // Aynı terim ikinci kez eklenemez.
+    await dialog.getByLabel("Terim", { exact: true }).fill("Pazarlama Payı");
+    await dialog.getByLabel("Tanım", { exact: true }).fill("Başka tanım.");
+    await dialog.getByRole("button", { name: "Ekle" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("zaten var");
+    await dialog.getByRole("button", { name: "Tamam" }).click();
+    await expect(page.locator("form")).toContainText("Sözlük (2)");
+
+    await ask(page, "Aylık net kâr nasıl değişti?");
+    const glossary = api.bodies("/sql")[1].glossary as { term: string }[];
+    expect(glossary.map((g) => g.term)).toEqual(["net kâr", "pazarlama payı"]);
+    await expect(page.locator("form")).toContainText("ve 2 sözlük tanımı gider");
+    await expect(page.locator("[data-ledger]")).toContainText("+ 2 tanım");
+    await page.getByRole("button", { name: "Gidenleri Gör" }).click();
+    await expect(page.locator("dialog[open]")).toContainText("Sözlükten 2 terim tanımı gönderildi");
+    await page.keyboard.press("Escape");
+
+    // Bu tarayıcıda veri seti adına göre saklanır.
+    await page.reload();
+    await openDemo(page, "Gelir & gider");
+    await expect(page.locator("form")).toContainText("Sözlük (2)");
+  });
+
   test("sunucu uyanırken sorulan soru kuyrukta bekler, istek atılmaz ve durdurulabilir", async ({ page }) => {
     await mockApi(page, { health: "unreachable" });
     const sqlRequests: string[] = [];

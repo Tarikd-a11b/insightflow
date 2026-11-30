@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowLeft, ArrowUp, Compass, CornerDownRight, Database, LayoutTemplate, Loader2, PanelLeft, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, BookOpen, Compass, CornerDownRight, Database, LayoutTemplate, Loader2, PanelLeft, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, checkHealth, toColumnPayload, type HistoryItem, type SchemaPayload } from "@/lib/api";
 import { ask } from "@/lib/ask";
 import { generateAutoDashboard } from "@/lib/dashboard-generator";
+import { demoGlossary } from "@/lib/demo";
+import { loadGlossary, saveGlossary, type GlossaryEntry } from "@/lib/glossary";
 import { suggestJoinQuestions, suggestQuestions } from "@/lib/data/questions";
 import { PRIMARY_TABLE, relationshipPayload } from "@/lib/data/tables";
 import { countSharedValues, MAX_SHARED_VALUES, type SharedValues } from "@/lib/data/sample-values";
@@ -17,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { AnswerCard, type Turn } from "./answer-card";
 import type { WhyContext } from "./why-panel";
 import { DatasetPicker } from "./dataset-picker";
+import { GlossaryDialog } from "./glossary-dialog";
 import { HealthPanel, openFixCount, useHealthReport } from "./health-panel";
 import { useOutboundLog, usePins } from "./hooks";
 import { OutboundPanel } from "./outbound-panel";
@@ -50,6 +53,9 @@ export function Workspace() {
   const [sideOpen, setSideOpen] = useState(false);
   const [sharedValues, setSharedValues] = useState<SharedValues>({});
   const [valuesDialogOpen, setValuesDialogOpen] = useState(false);
+  /** Sözlük hangi veri setine aitse onun adıyla tutulur; set değişince depodan yeniden okunur. */
+  const [glossaryState, setGlossaryState] = useState<{ dataset: string | null; entries: GlossaryEntry[] }>({ dataset: null, entries: [] });
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [health, setHealth] = useState<HealthState>("checking");
   const [contextChoice, setContextChoice] = useState<ContextChoice>({ mode: "auto" });
   const [exploring, setExploring] = useState(false);
@@ -65,6 +71,16 @@ export function Workspace() {
   const onHealthRef = useRef<(state: HealthState) => void>(() => {});
 
   const sharedCount = countSharedValues(sharedValues);
+  const datasetName = ready?.profile.name ?? null;
+  // Sözlük veri seti adına göre bu tarayıcıda saklanır; veri seti açılınca geri yüklenir (render sırasında, efektsiz).
+  if (glossaryState.dataset !== datasetName) {
+    setGlossaryState({ dataset: datasetName, entries: datasetName ? loadGlossary(datasetName) : [] });
+  }
+  const glossary = glossaryState.dataset === datasetName ? glossaryState.entries : [];
+  const setGlossary = (next: GlossaryEntry[]) => {
+    setGlossaryState({ dataset: datasetName, entries: next });
+    if (datasetName) saveGlossary(datasetName, next);
+  };
   const readValues = useCallback(
     (table: string, column: string) => engine.current?.distinctValues(table, column, MAX_SHARED_VALUES) ?? Promise.resolve([]),
     [engine],
@@ -214,6 +230,7 @@ export function Workspace() {
       columns: toColumnPayload(ready.profile.columns, sharedValues),
       tables: extraTables.map((t) => ({ name: t.table, columns: toColumnPayload(t.columns, sharedValues, `${t.table}.`) })),
       relationships: relationshipPayload(ready.relationships),
+      glossary,
     };
     const waking = healthRef.current === "waking";
     const history = buildHistory(contextTurns, contextId);
@@ -743,11 +760,21 @@ export function Workspace() {
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="size-3.5 text-local shrink-0" />
                   <span>
-                    Yapay zekâya yalnızca <span className="font-semibold text-outbound">{totalColumns} sütun şeması</span> gider. Ham veri cihazınızda kalır.
+                    Yapay zekâya yalnızca <span className="font-semibold text-outbound">{totalColumns} sütun şeması</span>
+                    {glossary.length > 0 && <> ve <span className="font-semibold text-outbound">{glossary.length} sözlük tanımı</span></>} gider. Ham veri cihazınızda kalır.
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGlossaryOpen(true)}
+                    className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground transition-colors"
+                  >
+                    <BookOpen className="size-3" aria-hidden />
+                    {glossary.length > 0 ? `Sözlük (${glossary.length})` : "Sözlük"}
+                  </button>
+                  <span>&bull;</span>
                   <button
                     type="button"
                     onClick={() => setValuesDialogOpen(true)}
@@ -772,6 +799,13 @@ export function Workspace() {
       </div>
 
       {panel}
+      <GlossaryDialog
+        open={glossaryOpen}
+        onClose={() => setGlossaryOpen(false)}
+        entries={glossary}
+        onChange={setGlossary}
+        suggestions={demoGlossary(ready.profile.name)}
+      />
       <SampleValuesDialog
         open={valuesDialogOpen}
         onClose={() => setValuesDialogOpen(false)}

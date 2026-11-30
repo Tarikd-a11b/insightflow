@@ -125,6 +125,11 @@ export function OutboundPanel({
                   Onayınla {(entry.body.columns as { values?: unknown[] }[]).filter((c) => c.values?.length).length} sütunun örnek değerleri paylaşıldı.
                 </p>
               )}
+              {Array.isArray(entry.body.glossary) && entry.body.glossary.length > 0 && (
+                <p className="text-xs text-outbound">
+                  Sözlükten {entry.body.glossary.length} terim tanımı gönderildi (senin yazdığın metin).
+                </p>
+              )}
               {entry.kind === "summary" && Array.isArray(entry.body.rows) && (
                 <p className="text-xs text-outbound">
                   Onayınla {entry.body.rows.length} satırlık toplu sonuç gönderildi.

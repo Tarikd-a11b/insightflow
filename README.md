@@ -126,6 +126,15 @@ Ayrıntılar ve yöntem: [`docs/benchmark/README.md`](docs/benchmark/README.md).
 - Düzeltmeden sonra profil, önizleme, ilişkiler ve modele giden şema güncellenir (örn. `tutar` metinden sayıya geçer); önceki yanıtlar değişmez. Dosya eklenip motor yeniden kurulduğunda düzeltmeler yeniden uygulanır.
 - Taramanın SQL'i birim testlerde uygulamanın kullandığı DuckDB-WASM sürümüyle (Node'da) gerçekten çalıştırılır.
 
+## İş terimleri sözlüğü
+
+Model "riskli müşteri" ya da "büyük sipariş" gibi terimleri genel bir varsayımla yorumlar. Ama bu terimlerin anlamı şirketten şirkete değişir. Kullanıcı terimi sözlükte tanımlar ("riskli müşteri" → "churn olmamış, 30 günden fazla giriş yapmamış, NPS ≤ 6"). Tanımlar her soruda şemanın yanında `glossary` alanıyla gider. Model soruda geçen terimin tanımını birebir uygular ve hangi tanımı kullandığını açıklama cümlesinde söyler.
+
+- Gidenler kullanıcının kendi yazdığı metinlerdir, veri satırı gitmez. Şerit ("+ 2 tanım"), soru çubuğu ve "Modele ne gitti?" paneli tanımların gittiğini gösterir.
+- Sözlük bu tarayıcıda, veri seti adına göre saklanır (`src/lib/glossary.ts`). Sunucuda tutulmaz. En fazla 15 terim olabilir (terim 2–40, tanım 3–300 karakter). İstemci ve sunucu aynı sınırları uygular.
+- Demo setlerinde gerçek sütunlara dayanan örnek terimler tek tıkla eklenebilir.
+- Gerçek modelle ilk kontrol (30.11.2026, Gemini, tek koşu): "Kaç riskli müşteri var?" sorusu sözlük olmadan 1.594 müşteri döndü. Model "30 günden uzun giriş yok **veya** 5'ten fazla destek talebi" diye kendi tanımını kurmuştu. Sözlükle sonuç 31 müşteri oldu. "Büyük siparişlerin iade oranı" sözlük olmadan "ortalamanın üstü" eşiğiyle %5,79 çıktı, sözlükle (≥ 5.000 TL) %4,58 çıktı. "Net ciro" iki durumda da aynı çıktı, çünkü modelin tahmini tanımla örtüşüyordu.
+
 ## Takip soruları
 
 - Son yanıt varsayılan olarak bağlamdır; soru kutusunun üstündeki "Önceki soruyla bağlantılı" etiketi × ile kaldırılabilir, herhangi bir karttaki **Buna devam et** bağlamı o karta çevirir.
@@ -148,9 +157,9 @@ Ayrıntılar ve yöntem: [`docs/benchmark/README.md`](docs/benchmark/README.md).
 
 | Katman | Komut | Kapsam |
 | --- | --- | --- |
-| Backend | `uv run pytest` | 130 test: doğrulayıcı saldırı korpusu, ek tablolarla JOIN ve izin listesi, API ve tablo/ilişki doğrulaması, özet toplulaştırma kuralı (JOIN/UNION dahil), örnek değer ve takip geçmişi sınırları, hata temizleme, istek sınırı |
-| Frontend birim | `npm test` | 114 test: grafik seçici, profil, öneri soruları, tablo adı ve ilişki adayları, keşif cümleleri ve plan seçimi, örnek değer adayları, takip bağlamı zinciri, onarım döngüsü, giden istek kaydı, pano deposu (özet güncelleme dahil), backend uyanma izleyicisi, cevap cümlesi, "neden değişti?" (gerçek DuckDB sorgu ağaçlarıyla uygunluk kararları, katkı hesabı, toplam doğrulaması), veri sağlığı (gerçek DuckDB-WASM ile tarama ve temiz görünüm) |
-| Uçtan uca | `npm run test:e2e` | 21 senaryo, gerçek Chromium + gerçek DuckDB-WASM (backend taklit edilir): dış istek yok, API aynı alan adından, veri sızıntısı yok, iki tablolu JOIN ve dosya ekleme/çıkarma, model çağrısız keşif, takip soruları, onaylı örnek değerler, motor kilidi, onarım, özet onayı, pano kalıcılığı, PDF rapor indirme, "neden değişti?" katkı analizi, veri sağlığı düzeltme/geri alma ve modele giden temiz şema, durdurma, uyuyan sunucu, mobil |
+| Backend | `uv run pytest` | 138 test: doğrulayıcı saldırı korpusu, ek tablolarla JOIN ve izin listesi, API ve tablo/ilişki doğrulaması, özet toplulaştırma kuralı (JOIN/UNION dahil), örnek değer, sözlük ve takip geçmişi sınırları, hata temizleme, istek sınırı |
+| Frontend birim | `npm test` | 126 test: grafik seçici, profil, öneri soruları, tablo adı ve ilişki adayları, keşif cümleleri ve plan seçimi, örnek değer adayları, sözlük doğrulama ve saklama, takip bağlamı zinciri, onarım döngüsü, giden istek kaydı, pano deposu (özet güncelleme dahil), backend uyanma izleyicisi, cevap cümlesi, "neden değişti?" (gerçek DuckDB sorgu ağaçlarıyla uygunluk kararları, katkı hesabı, toplam doğrulaması), veri sağlığı (gerçek DuckDB-WASM ile tarama ve temiz görünüm) |
+| Uçtan uca | `npm run test:e2e` | 23 senaryo, gerçek Chromium + gerçek DuckDB-WASM (backend taklit edilir): dış istek yok, API aynı alan adından, veri sızıntısı yok, iki tablolu JOIN ve dosya ekleme/çıkarma, model çağrısız keşif, takip soruları, onaylı örnek değerler, iş terimleri sözlüğü, motor kilidi, onarım, özet onayı, pano kalıcılığı, PDF rapor indirme, "neden değişti?" katkı analizi, veri sağlığı düzeltme/geri alma ve modele giden temiz şema, durdurma, uyuyan sunucu, mobil |
 | Model | `uv run python scripts/eval_llm.py` | Gerçek Gemini ile 3 veri setinde 16 soru; SQL gerçek DuckDB'de çalıştırılır (`--with-values`: onaylı örnek değerlerle). Ayrıca `eval_followup.py` (takip) ve `eval_join.py` (çok tablo) |
 
 Son model değerlendirmesi (15.09.2026, gemini-3.5-flash-lite, 16 soru): **14 doğru sonuç, 1 doğru red** ("yarın dolar kaç olacak"), **1 yanlış red** ("aylık net kâr"), 0 çalışmayan SQL.

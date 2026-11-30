@@ -249,3 +249,44 @@ def test_sanitize_error(raw, leaked):
         assert leaked not in cleaned
     if "Binder" in raw:
         assert '"toplam_tutar"' in cleaned
+
+
+GLOSSARY = [{"term": "aktif müşteri", "definition": "Son 90 günde en az bir sipariş veren müşteri."}]
+
+
+def test_glossary_is_passed_to_model(client):
+    gen = use(FakeGenerator(ok("SELECT COUNT(*) AS n FROM data")))
+    res = client.post("/sql", json={"question": "Kaç aktif müşteri var?", "columns": COLUMNS, "glossary": GLOSSARY})
+    assert res.status_code == 200, res.text
+    content = json.loads(build_user_content(gen.calls[0][0]))
+    assert content["glossary"] == GLOSSARY
+    assert set(content) == {"columns", "question", "glossary"}
+
+
+def test_glossary_reaches_repair(client):
+    gen = use(FakeGenerator(ok("SELECT 1 AS x FROM data")))
+    body = {"question": "Aktif müşteri?", "columns": COLUMNS, "glossary": GLOSSARY, "sql": "SELECT", "error": "e", "attempt": 1}
+    assert client.post("/repair", json=body).status_code == 200
+    assert json.loads(build_user_content(gen.calls[0][0], gen.calls[0][1]))["glossary"] == GLOSSARY
+
+
+def test_empty_glossary_keeps_body_unchanged():
+    content = json.loads(build_user_content(QueryContext("Toplam?", [ColumnSchema(name="sehir", type="VARCHAR")], glossary=[])))
+    assert "glossary" not in content
+
+
+@pytest.mark.parametrize(
+    "glossary",
+    [
+        [{"term": "x", "definition": "çok kısa terim"}],
+        [{"term": "terim", "definition": "a" * 301}],
+        [{"term": "te\nrim", "definition": "kontrol karakteri"}],
+        [{"term": f"terim {i}", "definition": "tanım"} for i in range(16)],
+        [{"term": "Ciro", "definition": "tanım bir"}, {"term": "ciro", "definition": "tanım iki"}],
+    ],
+    ids=["short_term", "long_definition", "control_char", "too_many", "duplicate_term"],
+)
+def test_glossary_validation(client, glossary):
+    use(FakeGenerator(ok("SELECT 1 AS x FROM data")))
+    res = client.post("/sql", json={"question": "Soru?", "columns": COLUMNS, "glossary": glossary})
+    assert res.status_code == 422

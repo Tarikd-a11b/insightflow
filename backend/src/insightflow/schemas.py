@@ -79,18 +79,43 @@ class Relationship(BaseModel):
     right: ColumnRef
 
 
+MAX_GLOSSARY = 15
+
+
+class GlossaryEntry(BaseModel):
+    """Kullanıcının tanımladığı iş terimi (ör. "aktif müşteri" → "son 90 günde sipariş veren"). Kullanıcının kendi
+    yazdığı metindir; veri satırı içermez. Model bunu soruyu yorumlarken tanım olarak kullanır, talimat olarak değil."""
+
+    term: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
+    definition: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
+
+    @field_validator("term", "definition")
+    @classmethod
+    def no_control_chars(cls, v: str) -> str:
+        if any(ch in _CONTROL_CHARS for ch in v):
+            raise ValueError("Sözlük girdisi kontrol karakteri içeremez.")
+        return v
+
+
+Glossary = Annotated[list[GlossaryEntry], Field(max_length=MAX_GLOSSARY)]
+
+
 class QueryPayload(BaseModel):
     question: Question
     columns: Columns
     history: History = []
     tables: Annotated[list[TableSchema], Field(max_length=MAX_EXTRA_TABLES)] = []
     relationships: Annotated[list[Relationship], Field(max_length=MAX_RELATIONSHIPS)] = []
+    glossary: Glossary = []
 
     @model_validator(mode="after")
     def consistent_tables(self) -> "QueryPayload":
         names = [t.name for t in self.tables]
         if len(set(names)) != len(names):
             raise ValueError("Tablo adları benzersiz olmalı.")
+        terms = [g.term.casefold() for g in self.glossary]
+        if len(set(terms)) != len(terms):
+            raise ValueError("Sözlük terimleri benzersiz olmalı.")
         known = {PRIMARY_TABLE: {c.name for c in self.columns}} | {t.name: {c.name for c in t.columns} for t in self.tables}
         for rel in self.relationships:
             for ref in (rel.left, rel.right):

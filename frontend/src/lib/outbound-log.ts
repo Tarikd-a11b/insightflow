@@ -58,6 +58,8 @@ export interface OutboundTotals {
   summaryRows: number;
   /** Onayla paylaşılan farklı örnek değer sayısı (sütun + değer çifti bir kez sayılır). */
   sampleValues: number;
+  /** Gönderilen farklı sözlük terimleri (kullanıcının yazdığı tanımlar). */
+  glossaryTerms: number;
   requests: number;
 }
 
@@ -66,6 +68,7 @@ export function totals(list: OutboundEntry[]): OutboundTotals {
   let columns = 0;
   let summaryRows = 0;
   const shared = new Set<string>();
+  const terms = new Set<string>();
   for (const e of list) {
     // Başarısız (ağa hiç çıkmamış) istekler de sayılır: gövde tarayıcıdan ayrılmış olabilir.
     if (e.kind === "summary") {
@@ -76,10 +79,11 @@ export function totals(list: OutboundEntry[]): OutboundTotals {
         ...((e.body.tables as { name: string; columns: Col[] }[] | undefined) ?? []).map((t) => ({ table: t.name, columns: t.columns })),
       ];
       columns = Math.max(columns, groups.reduce((n, g) => n + g.columns.length, 0));
+      for (const g of (e.body.glossary as { term?: unknown }[] | undefined) ?? []) terms.add(String(g.term));
       for (const g of groups) {
         for (const c of g.columns) for (const v of c.values ?? []) shared.add(JSON.stringify([g.table, c.name, String(v)]));
       }
     }
   }
-  return { columns, summaryRows, sampleValues: shared.size, requests: list.length };
+  return { columns, summaryRows, sampleValues: shared.size, glossaryTerms: terms.size, requests: list.length };
 }

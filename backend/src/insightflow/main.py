@@ -69,7 +69,7 @@ async def _run(generator: SqlGenerator, ctx: QueryContext, previous: PreviousAtt
 
 
 def _context(body: QueryPayload) -> QueryContext:
-    return QueryContext(body.question, body.columns, body.history, body.tables, body.relationships)
+    return QueryContext(body.question, body.columns, body.history, body.tables, body.relationships, body.glossary)
 
 
 @app.get("/health")
