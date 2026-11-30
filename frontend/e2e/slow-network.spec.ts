@@ -7,7 +7,7 @@ import { mockApi } from "./mock-api";
  */
 test("yavaş bağlantıda motor indirme ilerlemesi gösterilir ve artar", async ({ page, context }) => {
   await mockApi(page);
-  await page.goto("/");
+  await page.goto("/uygulama");
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 50, downloadThroughput: 2_000_000, uploadThroughput: 500_000 });

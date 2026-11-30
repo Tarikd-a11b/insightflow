@@ -3,7 +3,7 @@ import { mockApi, openDemo, sqlOk } from "./mock-api";
 
 test("telefon genişliğinde sayfa yatay kaymaz; panel tam ekran açılır", async ({ page }) => {
   await mockApi(page);
-  await page.goto("/");
+  await page.goto("/uygulama");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await openDemo(page, "Gelir & gider");
@@ -27,7 +27,7 @@ test("telefon genişliğinde sayfa yatay kaymaz; panel tam ekran açılır", asy
 test("telefonda cevaplar ve soru kutusu ekranda; veri paneli düğmeyle açılır, öneri sorulunca kapanır", async ({ page }) => {
   const api = await mockApi(page);
   api.queue("/sql", sqlOk("SELECT departman, SUM(tutar_try) AS toplam FROM data GROUP BY 1 ORDER BY 2 DESC", "bar"));
-  await page.goto("/");
+  await page.goto("/uygulama");
   await openDemo(page, "Gelir & gider");
   const height = page.viewportSize()?.height ?? 0;
 

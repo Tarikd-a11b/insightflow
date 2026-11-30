@@ -67,7 +67,7 @@ export async function mockApi(
 }
 
 export async function openDemo(page: Page, title = "E-ticaret satışları") {
-  await page.goto("/");
+  await page.goto("/uygulama");
   await page.getByRole("button", { name: new RegExp(title) }).click();
   await page.getByRole("tab", { name: "Veri Tablosu" }).waitFor({ timeout: 45_000 });
 }

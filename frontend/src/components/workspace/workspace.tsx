@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, ArrowUp, BookOpen, Compass, CornerDownRight, Database, LayoutTemplate, Loader2, PanelLeft, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, BookOpen, Compass, Info, CornerDownRight, Database, LayoutTemplate, Loader2, PanelLeft, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, checkHealth, toColumnPayload, type HistoryItem, type SchemaPayload } from "@/lib/api";
 import { ask } from "@/lib/ask";
@@ -353,6 +354,14 @@ export function Workspace() {
           </button>
         )}
 
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label="Proje tanıtımı"
+        >
+          <Info className="size-3.5" aria-hidden />
+          <span className="hidden md:inline">Proje tanıtımı</span>
+        </Link>
         <PrivacyLedger rowCount={totalRows} sent={sent} onOpen={() => setPanelOpen(true)} />
         {ready && (
           <button
