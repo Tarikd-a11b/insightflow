@@ -255,7 +255,7 @@ export function getAvailableChartKinds(result: QueryResult): ChartKindOption[] {
   const kpiOk = rowCount === 1 && numbers.length >= 1 && numbers.length <= 6;
   const kpiReason = !kpiOk
     ? rowCount !== 1
-      ? "KPI yalnızca tek satırlık özet metrikler içindir"
+      ? "KPI yalnızca tek satırlık özet sonuçlar içindir"
       : numbers.length === 0
       ? "Sayısal metrik bulunamadı"
       : "6'dan fazla metrik kartı desteklenmez"

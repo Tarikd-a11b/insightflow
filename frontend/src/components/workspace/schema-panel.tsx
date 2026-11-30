@@ -6,19 +6,19 @@ import type { ColumnKind, ColumnProfile, DatasetProfile } from "@/lib/data/types
 import { formatInt } from "@/lib/format";
 
 const KIND_BADGE: Record<ColumnKind, { label: string; class: string }> = {
-  numeric: { label: "NUM", class: "bg-blue-500/10 text-blue-500 border-blue-500/20" },
-  temporal: { label: "DATE", class: "bg-amber-500/10 text-amber-500 border-amber-500/20" },
-  boolean: { label: "BOOL", class: "bg-purple-500/10 text-purple-500 border-purple-500/20" },
-  text: { label: "STR", class: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" },
-  other: { label: "ANY", class: "bg-muted text-muted-foreground border-border" },
+  numeric: { label: "SAYI", class: "bg-blue-500/10 text-blue-500 border-blue-500/20" },
+  temporal: { label: "TARİH", class: "bg-amber-500/10 text-amber-500 border-amber-500/20" },
+  boolean: { label: "E/H", class: "bg-purple-500/10 text-purple-500 border-purple-500/20" },
+  text: { label: "METİN", class: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" },
+  other: { label: "DİĞER", class: "bg-muted text-muted-foreground border-border" },
 };
 
 function describe(c: ColumnProfile): string {
-  if (c.identifier) return "Benzersiz Anahtar (PK)";
+  if (c.identifier) return "Her satırda farklı (kimlik)";
   if (c.kind === "numeric" || c.kind === "temporal") {
     return c.min !== null && c.max !== null ? `${shorten(c.min)} &rarr; ${shorten(c.max)}` : "";
   }
-  return `${formatInt(c.distinct)} kardinalite`;
+  return `${formatInt(c.distinct)} farklı değer`;
 }
 
 function shorten(v: string): string {
@@ -78,7 +78,7 @@ export function SchemaPanel({ profile }: { profile: DatasetProfile }) {
       <ul className="flex flex-col gap-1.5 max-h-[360px] overflow-y-auto pr-1">
         {filteredColumns.map((c) => {
           const badge = c.identifier
-            ? { label: "PK", class: "bg-amber-500/10 text-amber-500 border-amber-500/30 font-bold" }
+            ? { label: "KİMLİK", class: "bg-amber-500/10 text-amber-500 border-amber-500/30 font-bold" }
             : KIND_BADGE[c.kind];
 
           return (
@@ -123,13 +123,13 @@ function NullMeter({ percent }: { percent: number }) {
   return (
     <span
       className="flex shrink-0 items-center gap-1.5"
-      title={`%${percent.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} null/boş`}
+      title={`%${percent.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} boş`}
     >
       <span className="h-1 w-8 overflow-hidden rounded-full bg-muted border border-border/40" aria-hidden>
         <span className="block h-full rounded-full bg-local" style={{ width: `${filled}%` }} />
       </span>
       <span className="font-mono text-[10px] text-muted-foreground">
-        {percent === 0 ? "100% Dolu" : `%${Math.round(percent)} Boş`}
+        {percent === 0 ? "%100 dolu" : `%${Math.round(percent)} boş`}
       </span>
     </span>
   );

@@ -9,7 +9,7 @@ import { ResultView } from "./result-view";
 const dateFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailable: boolean }) {
-  const [dashboardTitle, setDashboardTitle] = useState("InsightFlow Yönetici Kokpiti");
+  const [dashboardTitle, setDashboardTitle] = useState("InsightFlow Yönetici Panosu");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [executiveNote, setExecutiveNote] = useState("");
   const [showNoteEditor, setShowNoteEditor] = useState(false);
@@ -30,7 +30,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
         <p className="font-medium">Panon boş</p>
         <p className="text-sm text-muted-foreground">
           Bir yanıtın altındaki <span className="font-medium text-foreground">Panoya sabitle</span> ile grafikleri burada
-          topla veya <span className="font-medium text-outbound">&ldquo;Dashboard Hazırla&rdquo;</span> ile AI&apos;ın otomatik kokpit kurmasını sağla.
+          topla veya <span className="font-medium text-outbound">&ldquo;Otomatik pano hazırla&rdquo;</span> ile verine göre hazır grafiklerden bir pano kur.
         </p>
       </div>
     );
@@ -141,7 +141,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
               rows={2}
               value={executiveNote}
               onChange={(e) => setExecutiveNote(e.target.value)}
-              placeholder="Örn: Bu kokpit 2026 Q3 çeyreğinde gerçekleşen satış trendlerini, en karlı bölgeleri ve müşteri risk oranlarını özetlemektedir."
+              placeholder="Örn: Bu pano 2026 Q3 çeyreğinde gerçekleşen satış trendlerini, en karlı bölgeleri ve müşteri risk oranlarını özetlemektedir."
               className="w-full rounded-lg border border-border/80 bg-background/80 p-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-outbound focus:outline-none focus:ring-1 focus:ring-outbound"
             />
           </div>

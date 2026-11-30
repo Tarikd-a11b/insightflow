@@ -48,7 +48,7 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
 
     const card = await ask(page, "Şehir bazında ciro?");
     await expect(card.locator("[data-chart] svg")).toBeVisible();
-    await expect(card).toContainText("8 Satır");
+    await expect(card).toContainText("8 satır");
     // Cevap cümlesi sonuçtan tarayıcıda kurulur; model açıklaması "Nasıl hesaplandı" olarak altta kalır.
     await expect(card.locator("[data-answer]")).toContainText("En yüksek ciro: İstanbul (21,5 Mn, toplamın %43,1 kadarı).");
     await expect(card).toContainText("Nasıl hesaplandı: Test sorgusu.");
@@ -131,7 +131,7 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
     );
     const card = await ask(page, "Hangi segment en çok harcıyor?");
     await expect(card.locator("[data-chart] svg")).toBeVisible();
-    await expect(card).toContainText("3 Satır");
+    await expect(card).toContainText("3 satır");
     await card.getByRole("tab", { name: "Tablo" }).click();
     await expect(card.locator("tbody tr").first()).toContainText("Kurumsal");
 
@@ -366,7 +366,7 @@ test.describe("şeffaflık, özet ve pano", () => {
     await openDemo(page);
     const card = await ask(page, "Kategori cirosu?");
     await card.getByRole("button", { name: "Panoya sabitle" }).click();
-    const boardTab = page.getByRole("tab", { name: /Panom \(Dashboard\)/ });
+    const boardTab = page.getByRole("tab", { name: /Panom/ });
     await expect(boardTab).toBeVisible();
     await expect(boardTab).toContainText("1");
 
@@ -400,7 +400,7 @@ test.describe("şeffaflık, özet ve pano", () => {
     await first.getByRole("button", { name: "Gönder ve özetle" }).click();
     await expect(first.locator("blockquote")).toContainText("Giyim");
 
-    const boardTab = page.getByRole("tab", { name: /Panom \(Dashboard\)/ });
+    const boardTab = page.getByRole("tab", { name: /Panom/ });
     await expect(boardTab).toContainText("3");
     await boardTab.click();
     await expect(page.getByText("Giyim %14 ile en yüksek")).toBeVisible();
@@ -544,7 +544,7 @@ test.describe("veri sağlığı (tarayıcıda tarama ve tek tık düzeltme)", ()
     api.queue("/sql", sqlOk("SELECT sehir, SUM(tutar) AS toplam FROM data GROUP BY 1 ORDER BY 2 DESC", "table"));
     await page.getByRole("tab", { name: /Sohbet/ }).click();
     const card = await ask(page, "Şehirlere göre toplam tutar?");
-    await expect(card).toContainText("3 Satır");
+    await expect(card).toContainText("3 satır");
     const [body] = api.bodies("/sql");
     const tutar = (body.columns as { name: string; type: string }[]).find((c) => c.name === "tutar");
     expect(tutar?.type.toUpperCase()).toBe("DOUBLE");

@@ -432,9 +432,9 @@ function Results() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="font-mono font-semibold tabular-nums">155</dt>
             <dd className="text-muted-foreground">backend testi</dd>
-            <dt className="font-mono font-semibold tabular-nums">137</dt>
+            <dt className="font-mono font-semibold tabular-nums">144</dt>
             <dd className="text-muted-foreground">arayüz birim testi</dd>
-            <dt className="font-mono font-semibold tabular-nums">25</dt>
+            <dt className="font-mono font-semibold tabular-nums">28</dt>
             <dd className="text-muted-foreground">gerçek tarayıcıda uçtan uca senaryo</dd>
           </dl>
           <p className="text-xs text-muted-foreground">Her değişiklikte otomatik çalışıyor. Biri bile düşerse yayına alınmıyor.</p>

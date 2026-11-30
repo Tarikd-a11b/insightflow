@@ -25,6 +25,24 @@ export interface ChartTheme {
   interactive: boolean;
 }
 
+/** Ekran okuyucu açıklaması: ECharts varsayılanı İngilizce, şablonlar Türkçe verilir. */
+const ARIA_TR = {
+  general: { withTitle: "“{title}” başlıklı grafik.", withoutTitle: "Grafik." },
+  series: {
+    maxCount: 10,
+    single: { prefix: "", withName: " {seriesName} serisi.", withoutName: "" },
+    multiple: { prefix: " {seriesCount} seri var.", withName: " {seriesName} serisi.", withoutName: " {seriesId}. seri.", separator: { middle: "", end: "" } },
+  },
+  data: {
+    maxCount: 12,
+    allData: " Değerler: ",
+    partialData: " İlk {displayCnt} değer: ",
+    withName: "{name}: {value}",
+    withoutName: "{value}",
+    separator: { middle: ", ", end: "." },
+  },
+};
+
 /** PDF rapor teması: ekran temasından bağımsız, her zaman açık zemin. */
 export const PRINT_THEME: ChartTheme = {
   ink: "#0f172a",
@@ -111,7 +129,7 @@ export function buildOption(spec: PlotSpec, t: ChartTheme): EChartsCoreOption {
     color: t.palette,
     animation: t.interactive,
     animationDuration: 600,
-    aria: { enabled: t.interactive },
+    aria: { enabled: t.interactive, label: ARIA_TR },
     textStyle: { fontFamily: t.bodyFont },
     legend: multi
       ? { top: 0, left: 0, icon: "roundRect", itemWidth: 12, itemHeight: 10, textStyle: { color: muted, fontSize: 12, fontFamily: t.bodyFont } }
@@ -207,14 +225,10 @@ export function buildOption(spec: PlotSpec, t: ChartTheme): EChartsCoreOption {
       series: spec.series.map((s) => ({
         name: s.name,
         type: "bar",
-        data: (s.data as number[]).map((val, catIdx) => ({
+        data: (s.data as number[]).map((val) => ({
           value: val,
-          itemStyle: multi
-            ? { borderRadius: [0, 6, 6, 0] }
-            : {
-                borderRadius: [0, 6, 6, 0],
-                color: t.palette[catIdx % t.palette.length],
-              },
+          // Tek seride kategori adı eksende yazıyor; her çubuğa ayrı renk bir şey anlatmaz, yalnız kalabalık yapar.
+          itemStyle: { borderRadius: [0, 6, 6, 0] },
         })),
         barMaxWidth: 26,
         barGap: "10%",

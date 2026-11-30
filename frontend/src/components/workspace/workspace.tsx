@@ -350,7 +350,7 @@ export function Workspace() {
             className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-outbound/35 bg-outbound-soft/70 px-3.5 py-1.5 text-xs font-semibold text-outbound shadow-sm backdrop-blur-md transition-all hover:border-outbound hover:bg-outbound-soft hover:shadow-md active:scale-95 disabled:opacity-60 cursor-pointer"
           >
             {generatingDashboard ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-            <span>{generatingDashboard ? "Dashboard Hazırlanıyor…" : "✨ AI Dashboard Hazırla"}</span>
+            <span>{generatingDashboard ? "Pano hazırlanıyor…" : "✨ Otomatik pano hazırla"}</span>
           </button>
         )}
 
@@ -424,7 +424,7 @@ export function Workspace() {
   const tabs: [View, string, string, string][] = [
     ["answers", "Sohbet & Analiz", "Sohbet", `${turns.length}`],
     ["preview", "Veri Tablosu", "Tablo", `${formatInt(shownTable?.rowCount ?? ready.profile.rowCount)}`],
-    ["board", "Panom (Dashboard)", "Pano", `${pins?.length ?? 0}`],
+    ["board", "Panom", "Pano", `${pins?.length ?? 0}`],
     ["health", "Veri Sağlığı", "Sağlık", `${openFixCount(dataHealth, healthFixes)}`],
   ];
 
@@ -467,9 +467,9 @@ export function Workspace() {
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-heading text-sm font-bold text-foreground group-hover:text-outbound transition-colors">
-                {generatingDashboard ? "Oluşturuluyor…" : "✨ AI Dashboard Hazırla"}
+                {generatingDashboard ? "Oluşturuluyor…" : "✨ Otomatik pano hazırla"}
               </span>
-              <span className="text-[11px] text-muted-foreground">Tek tıkla 4 parçalı kurumsal özet</span>
+              <span className="text-[11px] text-muted-foreground">Model kullanmadan, verine göre 4 grafik</span>
             </div>
           </button>
 
@@ -630,7 +630,7 @@ export function Workspace() {
                     <div className="flex flex-col gap-1">
                       <p className="font-heading text-lg font-bold text-foreground">Analize Başlamaya Hazır Mısın?</p>
                       <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                        Aşağıdaki komut çubuğuna Türkçe bir soru yazabilir veya tek tıkla otomatik dashboard oluşturabilirsiniz.
+                        Aşağıdaki komut çubuğuna Türkçe bir soru yazabilir veya tek tıkla otomatik bir pano oluşturabilirsiniz.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -641,7 +641,7 @@ export function Workspace() {
                         className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-md transition-all hover:scale-105 active:scale-95 disabled:opacity-60 cursor-pointer"
                       >
                         {generatingDashboard ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <LayoutTemplate className="size-3.5" aria-hidden />}
-                        <span>✨ AI Dashboard Oluştur</span>
+                        <span>✨ Otomatik pano oluştur</span>
                       </button>
                     </div>
                   </div>

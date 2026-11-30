@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertTriangle, BarChart3, Check, ChevronRight, Compass, Copy, CornerDownRight, Lightbulb, Microscope, Database, FileDown, FileSpreadsheet, Image as ImageIcon, Info, LineChart, Loader2, PieChart, Pin, PinOff, SearchX, ShieldCheck, Sparkles, Table2, Terminal, TrendingDown, TrendingUp, Wrench, Zap } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { AlertTriangle, BarChart3, Check, ChevronDown, ChevronRight, Compass, Copy, CornerDownRight, Lightbulb, Microscope, Database, Download, FileDown, FileSpreadsheet, Image as ImageIcon, Info, LineChart, Loader2, PieChart, Pin, PinOff, SearchX, ShieldCheck, Sparkles, Table2, Terminal, TrendingDown, TrendingUp, Wrench, Zap } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError, requestSummary, summaryPayload, type ChartKind } from "@/lib/api";
 import type { AskOutcome, AskStep } from "@/lib/ask";
 import { getAvailableChartKinds, type ChartKindOption } from "@/lib/chart-spec";
@@ -33,9 +33,9 @@ type Answer = Extract<AskOutcome, { kind: "answer" }>;
 
 const STEP_TEXT: Record<TurnStep["kind"], string> = {
   waiting: "Yanıt motoru uyanıyor; hazır olunca soru gönderilecek…",
-  writing: "DuckDB SQL sorgusu yazılıyor…",
-  running: "In-memory DuckDB motorunda vektörize çalıştırılıyor…",
-  repairing: "Şema uyumsuzluğu tespit edildi, AST onarılıyor…",
+  writing: "Soru SQL sorgusuna çevriliyor…",
+  running: "Sorgu tarayıcındaki veritabanında çalışıyor…",
+  repairing: "Sorgu veriyle uyuşmadı, düzeltiliyor…",
 };
 
 function stepText(step: TurnStep): string {
@@ -240,7 +240,7 @@ function AnswerBody({
                 className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-muted-foreground transition-all hover:border-outbound/60 hover:text-foreground hover:shadow-xs cursor-pointer"
               >
                 <CornerDownRight className="size-3.5 text-outbound" aria-hidden />
-                Takip Sorusu
+                Takip sorusu
               </button>
               {target && (
                 <button
@@ -254,14 +254,15 @@ function AnswerBody({
                   title="İki dönem arasındaki değişimi kategorilere böl (tarayıcıda, model kullanmadan)"
                 >
                   <Microscope className="size-3.5 text-local" aria-hidden />
-                  Neden Değişti?
+                  Neden değişti?
                 </button>
               )}
-              <PdfButton item={{ question, datasetName, answer: answerText ?? undefined, explanation: answer.explanation, sql: answer.sql, chart: selectedChart, result: answer.result, summary }} />
-              <CsvButton result={answer.result} question={question} />
-              {selectedChart !== "table" && selectedChart !== "kpi" && (
-                <PngButton containerRef={resultRef} question={question} />
-              )}
+              <DownloadMenu
+                question={question}
+                result={answer.result}
+                chartRef={selectedChart !== "table" && selectedChart !== "kpi" ? resultRef : null}
+                reportItem={{ question, datasetName, answer: answerText ?? undefined, explanation: answer.explanation, sql: answer.sql, chart: selectedChart, result: answer.result, summary }}
+              />
             </div>
           </div>
 
@@ -272,23 +273,23 @@ function AnswerBody({
         </>
       )}
 
-      {/* Veri Mühendisliği Telemetri Çubuğu (Data Engine Telemetry Bar) */}
+      {/* Sorgu bilgi şeridi: süre, satır sayısı, güvenlik denetimi */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-panel/50 px-3 py-1.5 font-mono text-[11px] text-muted-foreground backdrop-blur-sm">
         <span className="flex items-center gap-1 text-local font-semibold">
           <Database className="size-3" />
-          DuckDB: {formatInt(answer.result.ms)} ms
+          Hesaplama: {formatInt(answer.result.ms)} ms
         </span>
         <span className="text-border">&bull;</span>
         <span className="flex items-center gap-1 text-foreground">
           <Table2 className="size-3 text-muted-foreground" />
-          {formatInt(answer.result.rows.length)} Satır {answer.limited && answer.result.rows.length >= 1000 ? " (Limit 1.000)" : ""}
+          {formatInt(answer.result.rows.length)} satır {answer.limited && answer.result.rows.length >= 1000 ? " (ilk 1.000)" : ""}
         </span>
         <span className="text-border">&bull;</span>
-        <span>E2E: {formatInt(answer.totalMs)} ms</span>
+        <span>Toplam: {formatInt(answer.totalMs)} ms</span>
         <span className="text-border">&bull;</span>
         <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
           <ShieldCheck className="size-3" />
-          AST Validated (Safe SELECT)
+          Güvenlik denetiminden geçti
         </span>
         {answer.repairs > 0 && (
           <>
@@ -362,92 +363,143 @@ function PinButton({
         )}
       >
         {pinId ? <PinOff className="size-3.5" aria-hidden /> : <Pin className="size-3.5" aria-hidden />}
-        {pinId ? "Panodan Kaldır" : "Panoya Sabitle"}
+        {pinId ? "Panodan kaldır" : "Panoya sabitle"}
       </button>
       {failed && <span className="text-xs text-destructive">Pano bu tarayıcıda kaydedilemedi.</span>}
     </>
   );
 }
 
-/** Tek analizlik PDF rapor. */
-function PdfButton({ item }: { item: Omit<ReportItem, "createdAt"> }) {
-  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+/** Tek analizlik PDF rapor; zaman damgası tıklama anında alınır. */
+async function downloadSingleReport(item: Omit<ReportItem, "createdAt">) {
+  const { downloadReport } = await import("@/lib/report");
+  await downloadReport([{ ...item, createdAt: Date.now() }]);
+}
 
-  async function download() {
-    setState("busy");
-    try {
-      const { downloadReport } = await import("@/lib/report");
-      await downloadReport([{ ...item, createdAt: Date.now() }]);
-      setState("idle");
-    } catch {
-      setState("error");
+const slugOf = (question: string, fallback: string) =>
+  question.slice(0, 30).toLowerCase().replace(/[^a-z0-9ğüşıöç]+/gi, "-").replace(/^-|-$/g, "") || fallback;
+
+/**
+ * Cevabın üç indirme biçimi tek menüde: PDF rapor, CSV tablo, PNG grafik (grafik görünümündeyken).
+ * Klavye: oklarla gezilir, Esc kapatır ve odağı düğmeye geri verir; dışarı tıklamak da kapatır.
+ */
+function DownloadMenu({
+  question,
+  result,
+  chartRef,
+  reportItem,
+}: {
+  question: string;
+  result: Answer["result"];
+  chartRef: React.RefObject<HTMLDivElement | null> | null;
+  reportItem: Omit<ReportItem, "createdAt">;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<"pdf" | "png" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    rootRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  function onMenuKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    const items = [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
     }
   }
 
+  async function run(kind: "pdf" | "csv" | "png") {
+    setOpen(false);
+    setError(null);
+    try {
+      if (kind === "csv") {
+        downloadCsv(result, `insightflow-${slugOf(question, "veri")}.csv`);
+        return;
+      }
+      setBusy(kind);
+      if (kind === "pdf") {
+        await downloadSingleReport(reportItem);
+      } else if (chartRef?.current) {
+        await downloadChartAsPng(chartRef.current, `insightflow-${slugOf(question, "grafik")}.png`);
+      }
+    } catch {
+      setError(kind === "pdf" ? "PDF oluşturulamadı." : "Grafik resmi oluşturulamadı.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const items: { kind: "pdf" | "csv" | "png"; label: string; hint: string; icon: typeof FileDown }[] = [
+    { kind: "pdf", label: "PDF rapor", hint: "grafik, cevap ve SQL", icon: FileDown },
+    { kind: "csv", label: "CSV tablo", hint: "Excel'de açılır", icon: FileSpreadsheet },
+    ...(chartRef ? [{ kind: "png" as const, label: "PNG grafik", hint: "yüksek çözünürlük", icon: ImageIcon }] : []),
+  ];
+
   return (
-    <>
+    <div ref={rootRef} className="relative" onKeyDown={open ? onMenuKey : undefined}>
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => void download()}
-        disabled={state === "busy"}
+        onClick={() => setOpen((o) => !o)}
+        disabled={busy !== null}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-muted-foreground transition-all hover:text-foreground hover:shadow-xs disabled:opacity-60 cursor-pointer"
       >
-        {state === "busy" ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <FileDown className="size-3.5" aria-hidden />}
-        {state === "busy" ? "PDF Hazırlanıyor…" : "PDF İndir"}
+        {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
+        {busy === "pdf" ? "PDF hazırlanıyor…" : busy === "png" ? "Resim hazırlanıyor…" : "İndir"}
+        <ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} aria-hidden />
       </button>
-      {state === "error" && <span className="text-xs text-destructive">PDF oluşturulamadı.</span>}
-    </>
-  );
-}
-
-/** Sonuç tablosunu Türkçe UTF-8 BOM ile CSV olarak indirir. */
-function CsvButton({ result, question }: { result: Answer["result"]; question: string }) {
-  function download() {
-    const slug = question.slice(0, 30).toLowerCase().replace(/[^a-z0-9ğüşıöç]+/gi, "-").replace(/^-|-$/g, "");
-    downloadCsv(result, `insightflow-${slug || "veri"}.csv`);
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={download}
-      className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-muted-foreground transition-all hover:text-foreground hover:shadow-xs cursor-pointer"
-      title="Sonuç verisini Excel uyumlu CSV olarak indir"
-    >
-      <FileSpreadsheet className="size-3.5" aria-hidden />
-      CSV İndir
-    </button>
-  );
-}
-
-/** ECharts SVG grafiğini yüksek çözünürlüklü PNG olarak indirir. */
-function PngButton({ containerRef, question }: { containerRef: React.RefObject<HTMLDivElement | null>; question: string }) {
-  const [loading, setLoading] = useState(false);
-
-  async function download() {
-    if (!containerRef.current) return;
-    setLoading(true);
-    try {
-      const slug = question.slice(0, 30).toLowerCase().replace(/[^a-z0-9ğüşıöç]+/gi, "-").replace(/^-|-$/g, "");
-      await downloadChartAsPng(containerRef.current, `insightflow-${slug || "grafik"}.png`);
-    } catch {
-      // Hata durumunda sessiz kal
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => void download()}
-      disabled={loading}
-      className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-muted-foreground transition-all hover:text-foreground hover:shadow-xs disabled:opacity-60 cursor-pointer"
-      title="Grafiği yüksek kaliteli PNG resmi olarak indir"
-    >
-      {loading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ImageIcon className="size-3.5" aria-hidden />}
-      PNG İndir
-    </button>
+      {open && (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label="İndirme biçimi"
+          className="absolute left-0 top-full z-30 mt-1 flex w-52 sm:left-auto sm:right-0 flex-col gap-0.5 rounded-xl border border-border/80 bg-popover p-1 shadow-lg"
+        >
+          {items.map((it) => (
+            <button
+              key={it.kind}
+              type="button"
+              role="menuitem"
+              onClick={() => void run(it.kind)}
+              className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-foreground outline-none hover:bg-muted focus-visible:bg-muted"
+            >
+              <it.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="flex flex-col">
+                <span className="font-medium">{it.label}</span>
+                <span className="text-[11px] text-muted-foreground">{it.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {error && (
+        <span role="alert" className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1 whitespace-nowrap text-xs text-destructive">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -560,7 +612,7 @@ function ExecutiveSummary({
           <Sparkles className="size-3.5 text-outbound" />
           YÖNETİCİ İÇGÖRÜSÜ &bull; Modele {state.rows} satırlık toplu sonuç iletildi
         </span>
-        <span className="text-[10px] font-normal uppercase tracking-wider text-muted-foreground">AI Executive Brief</span>
+        <span className="text-[10px] font-normal uppercase tracking-wider text-muted-foreground">Yönetici özeti</span>
       </figcaption>
       <blockquote className="pt-1">
         <FormattedExecutiveText text={state.text} />
@@ -635,9 +687,9 @@ function SqlPeek({ sql }: { sql: string }) {
         <span className="flex items-center gap-1.5">
           <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
           <Terminal className="size-3 text-outbound" />
-          <span>Doğrulanmış DuckDB SQL Sorgusu</span>
+          <span>Çalıştırılan SQL sorgusu</span>
         </span>
-        <span className="text-[10px] text-muted-foreground/70 uppercase">AST Validated</span>
+        <span className="text-[10px] text-muted-foreground/70 uppercase">denetlendi</span>
       </summary>
       <div className="relative border-t border-border/60 bg-card/40 p-3">
         <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground/90">{sql}</pre>
