@@ -124,9 +124,21 @@ class CountingGenerator:
     def __init__(self, inner: GeminiSqlGenerator):
         self.inner = inner
         self.calls = 0
+        # Yoğunluk (503) yüzünden yapılan yeniden denemeler; model çağrısı sayılmaz, ayrıca raporlanır.
+        self.busy_retries = 0
 
     async def generate(self, ctx, previous=None, attempt=1):
         self.calls += 1
+        # Tek modelli koşularda (ör. GEMINI_MODELS=gemma-...) zincirde geçilecek başka model yoktur; geçici yoğunlukta
+        # beklenip aynı istek yeniden denenir. Yanıt gelirse sonuç etkilenmez, yalnızca süre uzar.
+        for wait in (10, 20, 40, 60):
+            try:
+                return await self.inner.generate(ctx, previous, attempt)
+            except LlmUnavailableError as err:
+                if "503" not in str(err):
+                    raise
+                self.busy_retries += 1
+                await asyncio.sleep(wait)
         return await self.inner.generate(ctx, previous, attempt)
 
 
@@ -259,6 +271,7 @@ async def main() -> None:
         "repairs": sum(r["repairs"] for r in records),
         "questions_needing_loop": sum(r["model_calls"] > 1 or r["repairs"] > 0 for r in records),
         "model_fallbacks": fallback.count,
+        "busy_retries": gen.busy_retries,
     }
     OUT.mkdir(parents=True, exist_ok=True)
     report = {
