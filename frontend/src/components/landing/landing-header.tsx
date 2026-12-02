@@ -7,12 +7,11 @@ import { ThemeToggle } from "@/components/workspace/theme-toggle";
 import { cn } from "@/lib/utils";
 
 export const SECTIONS: [id: string, label: string][] = [
-  ["sorun", "Sorun"],
-  ["yaklasim", "Yaklaşım"],
+  ["fark", "Fark"],
+  ["sozluk", "Bilmece"],
   ["nasil", "Nasıl çalışır"],
   ["sonuclar", "Sonuçlar"],
   ["ozellikler", "Neler yapılır"],
-  ["sinirlar", "Sınırlar"],
 ];
 
 export function LandingHeader() {
