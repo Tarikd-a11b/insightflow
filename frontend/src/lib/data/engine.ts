@@ -4,6 +4,8 @@ import * as duckdb from "@duckdb/duckdb-wasm";
 import { Type, type Table } from "apache-arrow";
 import { buildColumnProfiles, buildDistinctSql, quoteIdent, summarizeSql, type SummarizeRow } from "./profile";
 import type { QueryResult, TableProfile } from "./types";
+import { t } from "@/lib/i18n";
+import { UNSUPPORTED_MARK } from "./types";
 
 export interface TableInput {
   file: File;
@@ -140,7 +142,7 @@ export class DataEngine {
   async loadTables(inputs: TableInput[]): Promise<TableProfile[]> {
     for (const input of inputs) {
       if (!detectFormat(input.file.name)) {
-        throw new Error(`"${input.file.name}" desteklenmiyor. CSV, Parquet veya Excel (.xlsx) yükleyin.`);
+        throw new Error(UNSUPPORTED_MARK + t("“{name}” desteklenmiyor. CSV, Parquet veya Excel (.xlsx) yükleyin.", { name: input.file.name }));
       }
     }
     const started = performance.now();
@@ -249,7 +251,7 @@ export class DataEngine {
     );
     const row = res.toArray()[0];
     if (String(row.ext).toLowerCase() !== "false" || String(row.locked).toLowerCase() !== "true") {
-      throw new Error("Güvenlik kilidi uygulanamadı (dış erişim açık veya ayarlar değiştirilebilir).");
+      throw new Error(t("Güvenlik kilidi uygulanamadı (dış erişim açık veya ayarlar değiştirilebilir)."));
     }
   }
 

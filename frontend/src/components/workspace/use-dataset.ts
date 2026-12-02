@@ -5,6 +5,8 @@ import type { DataEngine, EngineProgress, TableInput } from "@/lib/data/engine";
 import { buildCleanSql, type FixableIssue } from "@/lib/data/health";
 import { MAX_EXTRA_TABLES, MIN_COVERAGE, PRIMARY_TABLE, relationshipCandidates, tableNameFromFile, type Relationship } from "@/lib/data/tables";
 import type { QueryResult, TableProfile } from "@/lib/data/types";
+import { t } from "@/lib/i18n";
+import { UNSUPPORTED_MARK } from "@/lib/data/types";
 
 export interface ReadyDataset {
   status: "ready";
@@ -41,8 +43,8 @@ const PREVIEW_ROWS = 100;
 
 function describeError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
-  if (/desteklenmiyor/.test(msg)) return msg;
-  return `Dosya okunamadı: ${msg}`;
+  if (msg.startsWith(UNSUPPORTED_MARK)) return msg.slice(UNSUPPORTED_MARK.length);
+  return t("Dosya okunamadı: {msg}", { msg });
 }
 
 function toInputs(entries: FileEntry[]): TableInput[] {
@@ -254,7 +256,7 @@ export function useDataset() {
       });
       return true;
     } catch (err) {
-      if (!stale()) patchReady({ reloading: false, addError: `Düzeltme uygulanamadı: ${err instanceof Error ? err.message : String(err)}` });
+      if (!stale()) patchReady({ reloading: false, addError: t("Düzeltme uygulanamadı: {msg}", { msg: err instanceof Error ? err.message : String(err) }) });
       return false;
     }
   }, [patchReady, setReady]);

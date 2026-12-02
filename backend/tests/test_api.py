@@ -328,3 +328,49 @@ def test_only_terms_in_question_or_history_reach_model(client):
 )
 def test_code_fence_is_stripped(raw):
     assert json.loads(strip_code_fence(raw)) == {"a": 1}
+
+
+# --- Arayüz dili ---
+
+
+def test_language_reaches_the_generator_and_defaults_to_turkish(client):
+    gen = use(FakeGenerator(ok("SELECT COUNT(*) AS n FROM data", "kpi"), ok("SELECT COUNT(*) AS n FROM data", "kpi")))
+    client.post("/sql", json={"question": "How many records?", "columns": COLUMNS, "language": "en"})
+    client.post("/sql", json={"question": "Kaç kayıt var?", "columns": COLUMNS})
+    assert [c[0].language for c in gen.calls] == ["en", "tr"]
+
+
+def test_unknown_language_is_rejected(client):
+    use(FakeGenerator())
+    res = client.post("/sql", json={"question": "Kaç kayıt?", "columns": COLUMNS, "language": "de"})
+    assert res.status_code == 422
+
+
+def test_error_messages_follow_the_language(client):
+    bad = ok("DROP TABLE data")
+    use(FakeGenerator(bad, bad, bad))
+    res = client.post("/sql", json={"question": "Drop it", "columns": COLUMNS, "language": "en"})
+    assert res.status_code == 422
+    assert res.json()["detail"].startswith("Couldn't produce a safe query")
+
+
+def test_unanswerable_fallback_reason_is_english(client):
+    use(FakeGenerator(LlmSqlOutput(answerable=False, sql="", explanation="", chart="table", reason="")))
+    res = client.post("/sql", json={"question": "Will it rain?", "columns": COLUMNS, "language": "en"})
+    assert res.json()["reason"] == "This question can't be answered with the available columns."
+
+
+def test_rate_limit_message_uses_accept_language(client):
+    main.limiter = SlidingWindowLimiter(1, 60)
+    use(FakeGenerator(ok("SELECT COUNT(*) AS n FROM data", "kpi")))
+    client.post("/sql", json={"question": "a?", "columns": COLUMNS})
+    res = client.post("/sql", json={"question": "b?", "columns": COLUMNS}, headers={"Accept-Language": "en"})
+    assert res.status_code == 429
+    assert res.json()["detail"].startswith("Too many questions")
+
+
+def test_english_note_is_only_added_for_english():
+    from insightflow.llm import LANGUAGE_NOTE, SYSTEM_PROMPT
+
+    assert "tr" not in LANGUAGE_NOTE
+    assert "İngilizce" in LANGUAGE_NOTE["en"] and LANGUAGE_NOTE["en"] not in SYSTEM_PROMPT

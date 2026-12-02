@@ -1,5 +1,6 @@
 import type { EChartsCoreOption } from "echarts/core";
 import { humanize, type ChartSpec } from "./chart-spec";
+import { locale, getLang, t } from "@/lib/i18n";
 
 export type PlotSpec = Exclude<ChartSpec, { kind: "kpi" } | { kind: "table" }>;
 
@@ -27,16 +28,16 @@ export interface ChartTheme {
 
 /** Ekran okuyucu açıklaması: ECharts varsayılanı İngilizce, şablonlar Türkçe verilir. */
 const ARIA_TR = {
-  general: { withTitle: "“{title}” başlıklı grafik.", withoutTitle: "Grafik." },
+  general: { withTitle: t("“{title}” başlıklı grafik."), withoutTitle: t("Grafik.") },
   series: {
     maxCount: 10,
-    single: { prefix: "", withName: " {seriesName} serisi.", withoutName: "" },
-    multiple: { prefix: " {seriesCount} seri var.", withName: " {seriesName} serisi.", withoutName: " {seriesId}. seri.", separator: { middle: "", end: "" } },
+    single: { prefix: "", withName: t(" {seriesName} serisi."), withoutName: "" },
+    multiple: { prefix: t(" {seriesCount} seri var."), withName: t(" {seriesName} serisi."), withoutName: t(" {seriesId}. seri."), separator: { middle: "", end: "" } },
   },
   data: {
     maxCount: 12,
-    allData: " Değerler: ",
-    partialData: " İlk {displayCnt} değer: ",
+    allData: t(" Değerler: "),
+    partialData: t(" İlk {displayCnt} değer: "),
     withName: "{name}: {value}",
     withoutName: "{value}",
     separator: { middle: ", ", end: "." },
@@ -56,11 +57,11 @@ export const PRINT_THEME: ChartTheme = {
   interactive: false,
 };
 
-const nf = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
-const compact = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
-const pct = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 1 });
-const monthFmt = new Intl.DateTimeFormat("tr-TR", { month: "short", year: "numeric", timeZone: "UTC" });
-const dayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const nf = new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 });
+const compact = new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 });
+const pct = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
+const monthFmt = new Intl.DateTimeFormat(locale(), { month: "short", year: "numeric", timeZone: "UTC" });
+const dayFmt = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export function formatValue(v: number | null | undefined, percent: boolean, short = false): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
@@ -68,11 +69,19 @@ export function formatValue(v: number | null | undefined, percent: boolean, shor
   return short && Math.abs(v) >= 10_000 ? compact.format(v) : nf.format(v);
 }
 
-const AXIS_UNITS = [
-  { min: 1e9, div: 1e9, suffix: " Mr" },
-  { min: 1e6, div: 1e6, suffix: " Mn" },
-  { min: 1e4, div: 1e3, suffix: " B" },
-];
+// Türkçe: milyar / milyon / bin; İngilizce: billion / million / thousand.
+const AXIS_UNITS =
+  getLang() === "en"
+    ? [
+        { min: 1e9, div: 1e9, suffix: "B" },
+        { min: 1e6, div: 1e6, suffix: "M" },
+        { min: 1e4, div: 1e3, suffix: "K" },
+      ]
+    : [
+        { min: 1e9, div: 1e9, suffix: " Mr" },
+        { min: 1e6, div: 1e6, suffix: " Mn" },
+        { min: 1e4, div: 1e3, suffix: " B" },
+      ];
 
 /**
  * Eksen etiketleri için biçimleyici. Birim eksendeki en büyük değere göre bir kez seçilir: her etiket kendi

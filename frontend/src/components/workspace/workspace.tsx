@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowUp, BookOpen, Compass, Info, CornerDownRight, Database, LayoutTemplate, Loader2, PanelLeft, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
-import Link from "next/link";
+import { ArrowLeft, ArrowUp, BookOpen, Compass, CornerDownRight, Database, LayoutTemplate, Loader2, PanelLeft, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, checkHealth, toColumnPayload, type HistoryItem, type SchemaPayload } from "@/lib/api";
 import { ask } from "@/lib/ask";
@@ -30,16 +29,19 @@ import { PrivacyLedger } from "./privacy-ledger";
 import { SampleValuesDialog } from "./sample-values-dialog";
 import { TablesPanel } from "./tables-panel";
 import { SchemaPanel } from "./schema-panel";
+import { LangToggle } from "./lang-toggle";
 import { ThemeToggle } from "./theme-toggle";
 import { useDataset } from "./use-dataset";
+import { t } from "@/lib/i18n";
+import { rich } from "@/lib/i18n-rich";
 
 type View = "answers" | "board" | "preview" | "health";
 /** Takip bağlamı: son yanıt (varsayılan), belirli bir kart ya da bağlamsız. */
 type ContextChoice = { mode: "auto" } | { mode: "none" } | { mode: "turn"; id: number };
 
 const HEALTH_MESSAGE: Record<"unreachable" | "unconfigured", string> = {
-  unreachable: "Yanıt motoruna ulaşılamıyor. Verini inceleyebilirsin ama soru soramazsın.",
-  unconfigured: "Yanıt motoru çalışıyor ama yapay zekâ anahtarı tanımlı değil (GEMINI_API_KEY).",
+  unreachable: t("Yanıt motoruna ulaşılamıyor. Verini inceleyebilirsin ama soru soramazsın."),
+  unconfigured: t("Yanıt motoru çalışıyor ama yapay zekâ anahtarı tanımlı değil (GEMINI_API_KEY)."),
 };
 
 export function Workspace() {
@@ -163,7 +165,7 @@ export function Workspace() {
         pendingRef.current = null;
         updateTurn(pending.id, {
           step: null,
-          outcome: { kind: "failed", message: "Yanıt motoruna ulaşılamadı; soru gönderilmedi. Sunucu hazır olunca yeniden sorabilirsin." },
+          outcome: { kind: "failed", message: t("Yanıt motoruna ulaşılamadı; soru gönderilmedi. Sunucu hazır olunca yeniden sorabilirsin.") },
         });
       }
     };
@@ -197,7 +199,7 @@ export function Workspace() {
     const pending = pendingRef.current;
     if (pending) {
       pendingRef.current = null;
-      updateTurn(pending.id, { step: null, outcome: { kind: "failed", message: "Soru durduruldu." } });
+      updateTurn(pending.id, { step: null, outcome: { kind: "failed", message: t("Soru durduruldu.") } });
       return;
     }
     abortRef.current?.abort();
@@ -206,7 +208,7 @@ export function Workspace() {
   async function runTurn(id: number, q: string, schema: SchemaPayload, history: HistoryItem[]) {
     const current = engine.current;
     if (!current) {
-      updateTurn(id, { step: null, outcome: { kind: "failed", message: "Veri seti kapatıldığı için soru gönderilmedi." } });
+      updateTurn(id, { step: null, outcome: { kind: "failed", message: t("Veri seti kapatıldığı için soru gönderilmedi.") } });
       return;
     }
     const controller = new AbortController();
@@ -217,7 +219,7 @@ export function Workspace() {
       updateTurn(id, { outcome, step: null });
     } catch (err) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
-      const message = aborted ? "Soru durduruldu." : err instanceof ApiError ? err.message : "Beklenmeyen bir hata oluştu.";
+      const message = aborted ? t("Soru durduruldu.") : err instanceof ApiError ? err.message : t("Beklenmeyen bir hata oluştu.");
       updateTurn(id, { outcome: { kind: "failed", message }, step: null });
       if (err instanceof ApiError && err.status === 0) refreshHealth();
     } finally {
@@ -310,7 +312,7 @@ export function Workspace() {
           type="button"
           onClick={closeDataset}
           className="group flex items-center gap-2 font-heading text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-90"
-          aria-label="InsightFlow, başa dön"
+          aria-label={t("InsightFlow, başa dön")}
         >
           <div className="size-2 rounded-full bg-local animate-pulse" />
           <span>Insight<span className="text-local">Flow</span></span>
@@ -322,17 +324,17 @@ export function Workspace() {
             <span className="truncate font-semibold text-foreground max-w-[140px] sm:max-w-[200px]">{ready.profile.name}</span>
             {extraTables.length > 0 && (
               <span className="shrink-0 rounded-md bg-local-soft px-1.5 py-0.2 font-mono text-[10px] font-semibold text-local border border-local/20">
-                +{extraTables.length} tablo
+                {t("+{n} tablo", { n: extraTables.length })}
               </span>
             )}
             <span className="hidden font-mono text-[11px] text-muted-foreground md:inline">
-              &bull; {formatInt(totalColumns)} sütun &bull; {formatBytes(ready.sizeBytes)}
+              • {t("{n} sütun", { n: formatInt(totalColumns) })} • {formatBytes(ready.sizeBytes)}
             </span>
             <button
               type="button"
               onClick={closeDataset}
               className="grid size-5 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors ml-1"
-              title="Veri setini kapat ve ana ekrana dön"
+              title={t("Veri setini kapat ve ana ekrana dön")}
             >
               <X className="size-3" />
             </button>
@@ -350,18 +352,10 @@ export function Workspace() {
             className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-outbound/35 bg-outbound-soft/70 px-3.5 py-1.5 text-xs font-semibold text-outbound shadow-sm backdrop-blur-md transition-all hover:border-outbound hover:bg-outbound-soft hover:shadow-md active:scale-95 disabled:opacity-60 cursor-pointer"
           >
             {generatingDashboard ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-            <span>{generatingDashboard ? "Pano hazırlanıyor…" : "✨ Otomatik pano hazırla"}</span>
+            <span>{generatingDashboard ? t("Pano hazırlanıyor…") : t("✨ Otomatik pano hazırla")}</span>
           </button>
         )}
 
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          aria-label="Proje tanıtımı"
-        >
-          <Info className="size-3.5" aria-hidden />
-          <span className="hidden md:inline">Proje tanıtımı</span>
-        </Link>
         <PrivacyLedger rowCount={totalRows} sent={sent} onOpen={() => setPanelOpen(true)} />
         {ready && (
           <button
@@ -369,12 +363,13 @@ export function Workspace() {
             onClick={() => setSideOpen((o) => !o)}
             aria-expanded={sideOpen}
             aria-controls="workspace-side"
-            aria-label="Veri ve öneriler panelini aç"
+            aria-label={t("Veri ve öneriler panelini aç")}
             className="grid size-8 place-items-center rounded-lg border border-border/70 bg-card text-foreground transition-colors hover:bg-muted lg:hidden cursor-pointer"
           >
             <PanelLeft className="size-4" aria-hidden />
           </button>
         )}
+        <LangToggle />
         <ThemeToggle />
       </div>
     </header>
@@ -398,9 +393,9 @@ export function Workspace() {
                   className="flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors shadow-sm cursor-pointer"
                 >
                   <ArrowLeft className="size-3.5" aria-hidden />
-                  Geri Dön
+                  {t("Geri Dön")}
                 </button>
-                <h1 className="font-heading text-2xl font-bold">Sabitlenen Analiz Panosu</h1>
+                <h1 className="font-heading text-2xl font-bold">{t("Sabitlenen Analiz Panosu")}</h1>
               </div>
               <Pinboard pins={pins} unavailable={pinsUnavailable} />
             </div>
@@ -422,10 +417,10 @@ export function Workspace() {
 
   // Telefonda dört sekme tam adlarıyla sığmıyor; dar ekranda kısa ad gösterilir.
   const tabs: [View, string, string, string][] = [
-    ["answers", "Sohbet & Analiz", "Sohbet", `${turns.length}`],
-    ["preview", "Veri Tablosu", "Tablo", `${formatInt(shownTable?.rowCount ?? ready.profile.rowCount)}`],
-    ["board", "Panom", "Pano", `${pins?.length ?? 0}`],
-    ["health", "Veri Sağlığı", "Sağlık", `${openFixCount(dataHealth, healthFixes)}`],
+    ["answers", t("Sohbet & Analiz"), t("Sohbet"), `${turns.length}`],
+    ["preview", t("Veri Tablosu"), t("Tablo"), `${formatInt(shownTable?.rowCount ?? ready.profile.rowCount)}`],
+    ["board", t("Panom"), t("Pano"), `${pins?.length ?? 0}`],
+    ["health", t("Veri Sağlığı"), t("Sağlık"), `${openFixCount(dataHealth, healthFixes)}`],
   ];
 
   return (
@@ -436,7 +431,7 @@ export function Workspace() {
         {/* Sol Sidebar (Denetim & Hızlı Eylemler Paneli) */}
         <aside
           id="workspace-side"
-          aria-label="Veri ve öneriler"
+          aria-label={t("Veri ve öneriler")}
           className={cn(
             "flex-col gap-5 p-4 lg:static lg:z-auto lg:flex lg:w-[22rem] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-border/70 lg:bg-panel/50 lg:backdrop-blur-md",
             // Telefonda ana alanın (cevaplar + soru kutusu) yerini almasın diye tam ekran panel; düğmeyle açılır.
@@ -444,11 +439,11 @@ export function Workspace() {
           )}
         >
           <div className="flex items-center justify-between lg:hidden">
-            <p className="font-heading text-sm font-semibold text-foreground">Veri ve öneriler</p>
+            <p className="font-heading text-sm font-semibold text-foreground">{t("Veri ve öneriler")}</p>
             <button
               type="button"
               onClick={() => setSideOpen(false)}
-              aria-label="Paneli kapat"
+              aria-label={t("Paneli kapat")}
               className="grid size-8 place-items-center rounded-lg border border-border/70 bg-card text-foreground hover:bg-muted cursor-pointer"
             >
               <X className="size-4" aria-hidden />
@@ -467,9 +462,9 @@ export function Workspace() {
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-heading text-sm font-bold text-foreground group-hover:text-outbound transition-colors">
-                {generatingDashboard ? "Oluşturuluyor…" : "✨ Otomatik pano hazırla"}
+                {generatingDashboard ? t("Oluşturuluyor…") : t("✨ Otomatik pano hazırla")}
               </span>
-              <span className="text-[11px] text-muted-foreground">Model kullanmadan, verine göre 4 grafik</span>
+              <span className="text-[11px] text-muted-foreground">{t("Model kullanmadan, verine göre 4 grafik")}</span>
             </div>
           </button>
 
@@ -485,9 +480,9 @@ export function Workspace() {
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-heading text-xs font-semibold text-foreground group-hover:text-local transition-colors">
-                {exploring ? "Analiz Ediliyor…" : "Veriyi Otomatik Keşfet"}
+                {exploring ? t("Analiz Ediliyor…") : t("Veriyi Otomatik Keşfet")}
               </span>
-              <span className="text-[10px] text-muted-foreground">Kural tabanlı hazır içgörüler</span>
+              <span className="text-[10px] text-muted-foreground">{t("Kural tabanlı hazır içgörüler")}</span>
             </div>
           </button>
 
@@ -496,7 +491,7 @@ export function Workspace() {
             <div className="flex items-center justify-between">
               <h2 id="questions-heading" className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5 font-mono">
                 <Sparkles className="size-3 text-outbound" />
-                Önerilen Sorular
+                {t("Önerilen Sorular")}
               </h2>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -539,7 +534,7 @@ export function Workspace() {
           
           {/* Üst Sekmeler (Segmented Controls) */}
           <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/50 shrink-0">
-            <div role="tablist" aria-label="Görünüm" className="inline-flex min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/70 bg-panel/80 p-1 text-xs shadow-inner backdrop-blur-md">
+            <div role="tablist" aria-label={t("Görünüm")} className="inline-flex min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/70 bg-panel/80 p-1 text-xs shadow-inner backdrop-blur-md">
               {tabs.map(([key, label, short, badge]) => (
                 <button
                   key={key}
@@ -571,8 +566,11 @@ export function Workspace() {
 
             {view === "preview" && (
               <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-                {shownTable?.table} &bull; ilk {formatInt((ready.previews[shownTable?.table ?? PRIMARY_TABLE] ?? ready.preview).rows.length)} /{" "}
-                {formatInt(shownTable?.rowCount ?? ready.profile.rowCount)} satır
+                {shownTable?.table} •{" "}
+                {t("ilk {shown} / {total} satır", {
+                  shown: formatInt((ready.previews[shownTable?.table ?? PRIMARY_TABLE] ?? ready.preview).rows.length),
+                  total: formatInt(shownTable?.rowCount ?? ready.profile.rowCount),
+                })}
               </span>
             )}
           </div>
@@ -628,9 +626,9 @@ export function Workspace() {
                       <Sparkles className="size-6" aria-hidden />
                     </div>
                     <div className="flex flex-col gap-1">
-                      <p className="font-heading text-lg font-bold text-foreground">Analize Başlamaya Hazır Mısın?</p>
+                      <p className="font-heading text-lg font-bold text-foreground">{t("Analize Başlamaya Hazır Mısın?")}</p>
                       <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                        Aşağıdaki komut çubuğuna Türkçe bir soru yazabilir veya tek tıkla otomatik bir pano oluşturabilirsiniz.
+                        {t("Aşağıdaki komut çubuğuna Türkçe bir soru yazabilir veya tek tıkla otomatik bir pano oluşturabilirsiniz.")}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -641,7 +639,7 @@ export function Workspace() {
                         className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-md transition-all hover:scale-105 active:scale-95 disabled:opacity-60 cursor-pointer"
                       >
                         {generatingDashboard ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <LayoutTemplate className="size-3.5" aria-hidden />}
-                        <span>✨ Otomatik pano oluştur</span>
+                        <span>{t("✨ Otomatik pano oluştur")}</span>
                       </button>
                     </div>
                   </div>
@@ -673,7 +671,7 @@ export function Workspace() {
             <div role="status" className="mb-2 flex items-center gap-3 rounded-xl border border-outbound/30 bg-outbound-soft/60 px-4 py-2.5 text-xs text-muted-foreground backdrop-blur-md animate-in fade-in z-20">
               <Loader2 className="size-4 shrink-0 animate-spin text-outbound" aria-hidden />
               <span>
-                <strong className="text-foreground font-semibold">Yanıt motoru hazırlanıyor…</strong> Sunucu uyanınca sorunuz otomatik işlenecek.
+                <strong className="text-foreground font-semibold">{t("Yanıt motoru hazırlanıyor…")}</strong> {t("Sunucu uyanınca sorunuz otomatik işlenecek.")}
               </span>
             </div>
           )}
@@ -687,7 +685,7 @@ export function Workspace() {
                 className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg border border-destructive/30 bg-card px-2 py-1 text-xs text-destructive hover:bg-destructive/20 transition-colors"
               >
                 <RefreshCw className="size-3" aria-hidden />
-                Tekrar Dene
+                {t("Tekrar Dene")}
               </button>
             </div>
           )}
@@ -710,7 +708,7 @@ export function Workspace() {
               {contextQuestion && !inputLocked && (
                 <div className="flex min-w-0 items-center gap-1.5 px-2 text-[11px] text-muted-foreground animate-in fade-in">
                   <CornerDownRight className="size-3 text-outbound shrink-0" aria-hidden />
-                  <span className="shrink-0">Önceki soruyla bağlantılı:</span>
+                  <span className="shrink-0">{t("Önceki soruyla bağlantılı:")}</span>
                   <span className="truncate font-semibold text-foreground" title={contextQuestion}>
                     &ldquo;{contextQuestion}&rdquo;
                   </span>
@@ -718,7 +716,7 @@ export function Workspace() {
                     type="button"
                     onClick={() => setContextChoice({ mode: "none" })}
                     className="grid size-4 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground ml-1"
-                    aria-label="Önceki soruyla bağlantıyı kaldır"
+                    aria-label={t("Önceki soruyla bağlantıyı kaldır")}
                   >
                     <X className="size-2.5" />
                   </button>
@@ -727,7 +725,7 @@ export function Workspace() {
 
               <div className="flex items-center gap-2 px-1">
                 <label htmlFor="question" className="sr-only">
-                  Verinize soru sorun
+                  {t("Verinize soru sorun")}
                 </label>
                 <textarea
                   id="question"
@@ -743,7 +741,7 @@ export function Workspace() {
                       void submit(question);
                     }
                   }}
-                  placeholder="Veriniz hakkında bir metrik veya soru yazın… (Örn: En karlı 5 kategori hangisi?)"
+                  placeholder={t("Veriniz hakkında bir metrik veya soru yazın… (Örn: En karlı 5 kategori hangisi?)")}
                   className="w-full resize-none bg-transparent px-2 py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
                 />
 
@@ -752,7 +750,7 @@ export function Workspace() {
                     type="button"
                     onClick={stop}
                     className="grid size-9 shrink-0 place-items-center rounded-xl bg-destructive text-destructive-foreground shadow-sm transition-all hover:opacity-90 active:scale-95 cursor-pointer"
-                    aria-label="Soruyu durdur"
+                    aria-label={t("Soruyu durdur")}
                   >
                     <Square className="size-3.5 fill-current" />
                   </button>
@@ -761,7 +759,7 @@ export function Workspace() {
                     type="submit"
                     disabled={question.trim().length < 2 || inputLocked}
                     className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-md transition-all hover:scale-105 active:scale-95 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer"
-                    aria-label="Soruyu gönder"
+                    aria-label={t("Soruyu gönder")}
                   >
                     <ArrowUp className="size-4" />
                   </button>
@@ -773,8 +771,14 @@ export function Workspace() {
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="size-3.5 text-local shrink-0" />
                   <span>
-                    Yapay zekâya yalnızca <span className="font-semibold text-outbound">{totalColumns} sütun şeması</span>
-                    {questionTerms > 0 && <> ve <span className="font-semibold text-outbound">{questionTerms} sözlük tanımı</span></>} gider. Ham veri cihazınızda kalır.
+                    {questionTerms > 0
+                      ? rich("Yapay zekâya yalnızca {schema} ve {terms} gider. Ham veri cihazınızda kalır.", {
+                          schema: <span className="font-semibold text-outbound">{t("{n} sütun şeması", { n: totalColumns })}</span>,
+                          terms: <span className="font-semibold text-outbound">{t("{n} sözlük tanımı", { n: questionTerms })}</span>,
+                        })
+                      : rich("Yapay zekâya yalnızca {schema} gider. Ham veri cihazınızda kalır.", {
+                          schema: <span className="font-semibold text-outbound">{t("{n} sütun şeması", { n: totalColumns })}</span>,
+                        })}
                   </span>
                 </div>
 
@@ -785,7 +789,7 @@ export function Workspace() {
                     className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground transition-colors"
                   >
                     <BookOpen className="size-3" aria-hidden />
-                    {glossary.length > 0 ? `Sözlük (${glossary.length})` : "Sözlük"}
+                    {glossary.length > 0 ? t("Sözlük ({n})", { n: glossary.length }) : t("Sözlük")}
                   </button>
                   <span>&bull;</span>
                   <button
@@ -793,7 +797,7 @@ export function Workspace() {
                     onClick={() => setValuesDialogOpen(true)}
                     className="underline underline-offset-2 hover:text-foreground transition-colors"
                   >
-                    {sharedCount > 0 ? `${sharedCount} Örnek Değer` : "Örnek Değer Paylaş"}
+                    {sharedCount > 0 ? t("{n} Örnek Değer", { n: sharedCount }) : t("Örnek Değer Paylaş")}
                   </button>
                   <span>&bull;</span>
                   <button
@@ -801,7 +805,7 @@ export function Workspace() {
                     onClick={() => setPanelOpen(true)}
                     className="underline underline-offset-2 hover:text-foreground transition-colors"
                   >
-                    Gidenleri Gör
+                    {t("Gidenleri Gör")}
                   </button>
                 </div>
               </div>
@@ -832,6 +836,6 @@ export function Workspace() {
 }
 
 function requireEngine<T>(engine: T | null): T {
-  if (!engine) throw new Error("Veri motoru hazır değil.");
+  if (!engine) throw new Error(t("Veri motoru hazır değil."));
   return engine;
 }

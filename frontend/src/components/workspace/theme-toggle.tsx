@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useLayoutEffect, useSyncExternalStore } from "react";
+import { t } from "@/lib/i18n";
 
 // Tema durumunun tek kaynağı <html> üzerindeki "dark" sınıfı.
 function subscribe(onChange: () => void) {
@@ -37,7 +38,7 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       className="grid size-8 place-items-center rounded-md border bg-card text-muted-foreground transition-colors hover:text-foreground"
-      aria-label={dark ? "Açık temaya geç" : "Koyu temaya geç"}
+      aria-label={dark ? t("Açık temaya geç") : t("Koyu temaya geç")}
     >
       {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
     </button>

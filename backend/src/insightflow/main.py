@@ -49,12 +49,32 @@ def client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _lang(request: Request) -> str:
+    """Gövdeyi okumadan önce çalışan kontroller (ör. hız sınırı) için dil: istemci Accept-Language gönderir."""
+    return "en" if request.headers.get("accept-language", "").lower().startswith("en") else "tr"
+
+
+def _msg(lang: str, tr: str, en: str) -> str:
+    return en if lang == "en" else tr
+
+
+UNAVAILABLE = (
+    "Yapay zekâ servisine şu an ulaşılamıyor. Biraz sonra tekrar deneyin.",
+    "The AI service can't be reached right now. Please try again shortly.",
+)
+
+
 def rate_limited(request: Request) -> None:
     retry_after = limiter.check(client_key(request))
     if retry_after is not None:
+        minutes = int(retry_after // 60) + 1
         raise HTTPException(
             429,
-            f"Çok fazla soru gönderildi. {int(retry_after // 60) + 1} dakika sonra tekrar deneyin.",
+            _msg(
+                _lang(request),
+                f"Çok fazla soru gönderildi. {minutes} dakika sonra tekrar deneyin.",
+                f"Too many questions sent. Please try again in {minutes} minute{'s' if minutes > 1 else ''}.",
+            ),
             headers={"Retry-After": str(int(retry_after) + 1)},
         )
 
@@ -63,13 +83,20 @@ async def _run(generator: SqlGenerator, ctx: QueryContext, previous: PreviousAtt
     try:
         return await answer(generator, ctx, previous)
     except SqlGenerationFailed as err:
-        raise HTTPException(422, "Bu soru için güvenli bir sorgu üretilemedi. Soruyu farklı ifade etmeyi deneyin.") from err
+        raise HTTPException(
+            422,
+            _msg(
+                ctx.language,
+                "Bu soru için güvenli bir sorgu üretilemedi. Soruyu farklı ifade etmeyi deneyin.",
+                "Couldn't produce a safe query for this question. Try rephrasing it.",
+            ),
+        ) from err
     except LlmUnavailableError as err:
-        raise HTTPException(502, "Yapay zekâ servisine şu an ulaşılamıyor. Biraz sonra tekrar deneyin.") from err
+        raise HTTPException(502, _msg(ctx.language, *UNAVAILABLE)) from err
 
 
 def _context(body: QueryPayload) -> QueryContext:
-    return QueryContext(body.question, body.columns, body.history, body.tables, body.relationships, body.glossary)
+    return QueryContext(body.question, body.columns, body.history, body.tables, body.relationships, body.glossary, body.language)
 
 
 @app.get("/health")
@@ -95,9 +122,9 @@ async def summarize(body: SummaryRequest, summarizer: Summarizer = Depends(get_s
     except NotAggregatedError as err:
         raise HTTPException(422, str(err)) from err
     try:
-        text = await summarizer.summarize(body.question, body.columns, body.rows)
+        text = await summarizer.summarize(body.question, body.columns, body.rows, language=body.language)
     except LlmUnavailableError as err:
-        raise HTTPException(502, "Yapay zekâ servisine şu an ulaşılamıyor. Biraz sonra tekrar deneyin.") from err
+        raise HTTPException(502, _msg(body.language, *UNAVAILABLE)) from err
     return SummaryAnswer(summary=text)
 
 

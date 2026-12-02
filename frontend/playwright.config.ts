@@ -20,6 +20,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
     locale: "tr-TR",
+    // Uygulama varsayılan olarak İngilizce; mevcut senaryolar Türkçe metinlerle yazıldı. İngilizce: e2e/i18n.spec.ts
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: "lang", value: "tr" }] }] },
   },
   projects: [
     {

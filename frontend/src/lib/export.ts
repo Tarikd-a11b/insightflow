@@ -4,6 +4,7 @@
  */
 
 import type { QueryResult } from "./data/types";
+import { t } from "@/lib/i18n";
 
 /**
  * Sorgu sonucunu Excel ile tam uyumlu (Türkçe karakter destekli UTF-8 BOM) CSV metnine çevirir.
@@ -32,7 +33,7 @@ export function formatCsvContent(result: QueryResult): string {
 /**
  * Sorgu sonucunu CSV dosyası olarak tarayıcıdan indirir.
  */
-export function downloadCsv(result: QueryResult, filename = "insightflow-veri.csv"): void {
+export function downloadCsv(result: QueryResult, filename = t("insightflow-veri.csv")): void {
   const content = formatCsvContent(result);
   if (!content) return;
 
@@ -53,11 +54,11 @@ export function downloadCsv(result: QueryResult, filename = "insightflow-veri.cs
  */
 export async function downloadChartAsPng(
   containerEl: HTMLElement,
-  filename = "insightflow-grafik.png",
+  filename = t("insightflow-grafik.png"),
 ): Promise<void> {
   const svg = containerEl.querySelector("svg");
   if (!svg) {
-    throw new Error("Grafik SVG öğesi bulunamadı.");
+    throw new Error(t("Grafik SVG öğesi bulunamadı."));
   }
 
   const svgData = new XMLSerializer().serializeToString(svg);
@@ -68,7 +69,7 @@ export async function downloadChartAsPng(
     const img = new Image();
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
-      img.onerror = () => reject(new Error("Grafik görüntüsü yüklenemedi."));
+      img.onerror = () => reject(new Error(t("Grafik görüntüsü yüklenemedi.")));
       img.src = url;
     });
 
@@ -82,7 +83,7 @@ export async function downloadChartAsPng(
     canvas.height = height;
 
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas context alınamadı.");
+    if (!ctx) throw new Error(t("Canvas context alınamadı."));
 
     // Arka planı beyaz yap
     ctx.fillStyle = "#ffffff";

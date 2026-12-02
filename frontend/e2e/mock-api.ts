@@ -12,6 +12,8 @@ export interface MockApi {
   bodies: (path: string) => Json[];
   /** Endpoint'e giden isteklerin tam adresleri. */
   urls: (path: string) => string[];
+  /** Endpoint'e giden isteklerin başlıkları (küçük harfli adlarla). */
+  headers: (path: string) => Record<string, string>[];
   /** Endpoint için sıradaki yanıtları ekler (sırayla tüketilir, sonuncusu tekrar eder). */
   queue: (path: string, ...responses: (Json | Handler)[]) => void;
 }
@@ -34,6 +36,7 @@ export async function mockApi(
 ): Promise<MockApi> {
   const seen = new Map<string, Json[]>();
   const seenUrls = new Map<string, string[]>();
+  const seenHeaders = new Map<string, Record<string, string>[]>();
   const queues = new Map<string, (Json | Handler)[]>();
   let healthChecks = 0;
 
@@ -50,6 +53,7 @@ export async function mockApi(
     const body = (req.postDataJSON() ?? {}) as Json;
     seen.set(path, [...(seen.get(path) ?? []), body]);
     seenUrls.set(path, [...(seenUrls.get(path) ?? []), req.url()]);
+    seenHeaders.set(path, [...(seenHeaders.get(path) ?? []), req.headers()]);
 
     const q = queues.get(path) ?? [];
     const next = q.length > 1 ? q.shift()! : q[0];
@@ -62,12 +66,13 @@ export async function mockApi(
   return {
     bodies: (path) => seen.get(path) ?? [],
     urls: (path) => seenUrls.get(path) ?? [],
+    headers: (path) => seenHeaders.get(path) ?? [],
     queue: (path, ...responses) => queues.set(path, [...(queues.get(path) ?? []), ...responses]),
   };
 }
 
 export async function openDemo(page: Page, title = "E-ticaret satışları") {
-  await page.goto("/uygulama");
+  await page.goto("/");
   await page.getByRole("button", { name: new RegExp(title) }).click();
   await page.getByRole("tab", { name: "Veri Tablosu" }).waitFor({ timeout: 45_000 });
 }

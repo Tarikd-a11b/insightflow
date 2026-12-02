@@ -8,6 +8,7 @@
 
 import { columnRoles, humanize } from "./chart-spec";
 import type { ColumnProfile, QueryResult, TableProfile } from "./data/types";
+import { locale, t } from "./i18n";
 
 export interface WhyRunner {
   query(sql: string): Promise<QueryResult>;
@@ -62,7 +63,8 @@ export type BreakdownPlan =
 const ADDITIVE = new Set(["sum", "count", "count_star"]);
 export const DIM_KEY = "__boyut";
 const MAX_DIMS = 6;
-const MULTI_STEP = "Bu sorgu birden fazla adımdan (alt sorgu, CTE ya da birleşik sorgu) oluştuğu için kırılım yapılamıyor.";
+const MULTI_STEP_TR = t("Bu sorgu birden fazla adımdan (alt sorgu, CTE ya da birleşik sorgu) oluştuğu için kırılım yapılamıyor.");
+const multiStep = () => t(MULTI_STEP_TR);
 
 const isNode = (v: unknown): v is Node => typeof v === "object" && v !== null && !Array.isArray(v);
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -96,44 +98,44 @@ const usableDim = (c: ColumnProfile) => c.categorical && !c.identifier && c.dist
  * `SELECT <zaman>, <boyut> AS __boyut, <ölçü> FROM ... WHERE ... GROUP BY <zaman>, <boyut>` ağacını kuran bir fonksiyon döner.
  */
 export function planBreakdown(parsed: unknown, timeCol: string, valueCol: string, tables: TableProfile[]): BreakdownPlan {
-  if (!isNode(parsed) || parsed.error) return { ok: false, reason: "Sorgu çözümlenemedi." };
+  if (!isNode(parsed) || parsed.error) return { ok: false, reason: t("Sorgu çözümlenemedi.") };
   const statements = parsed.statements as { node: Node }[] | undefined;
-  if (!statements || statements.length !== 1) return { ok: false, reason: MULTI_STEP };
+  if (!statements || statements.length !== 1) return { ok: false, reason: multiStep() };
   const node = statements[0].node;
-  if (node.type !== "SELECT_NODE") return { ok: false, reason: MULTI_STEP };
+  if (node.type !== "SELECT_NODE") return { ok: false, reason: multiStep() };
   const cteMap = (node.cte_map as { map?: unknown[] } | undefined)?.map ?? [];
-  if (cteMap.length > 0) return { ok: false, reason: MULTI_STEP };
+  if (cteMap.length > 0) return { ok: false, reason: multiStep() };
 
   const modifiers = (node.modifiers as Node[] | undefined) ?? [];
   if (modifiers.some((m) => m.type === "DISTINCT_MODIFIER") || node.having || node.qualify || node.sample) {
-    return { ok: false, reason: "Sorgu DISTINCT, HAVING ya da örnekleme içerdiği için kırılım sonucu orijinalle tutarlı olmaz." };
+    return { ok: false, reason: t("Sorgu DISTINCT, HAVING ya da örnekleme içerdiği için kırılım sonucu orijinalle tutarlı olmaz.") };
   }
 
   const from = baseTables(node.from_table);
-  if (!from) return { ok: false, reason: MULTI_STEP };
+  if (!from) return { ok: false, reason: multiStep() };
 
   const select = (node.select_list as Node[] | undefined) ?? [];
   const timeExpr = select.find((e) => e.alias === timeCol);
   const valueExpr = select.find((e) => e.alias === valueCol);
-  if (!timeExpr || !valueExpr) return { ok: false, reason: "Zaman ya da ölçü sütununun sorgudaki karşılığı bulunamadı." };
+  if (!timeExpr || !valueExpr) return { ok: false, reason: t("Zaman ya da ölçü sütununun sorgudaki karşılığı bulunamadı.") };
   const aggregate = additiveAggregate(valueExpr);
   if (!aggregate) {
     return {
       ok: false,
-      reason: `"${humanize(valueCol)}" toplanabilir bir ölçü değil (ortalama, oran ya da benzersiz sayım). Böyle bir değerin değişimi kategorilere paylaştırılamaz; toplam ya da adet soran bir soruda deneyin.`,
+      reason: t("\"{metric}\" toplanabilir bir ölçü değil (ortalama, oran ya da benzersiz sayım). Böyle bir değerin değişimi kategorilere paylaştırılamaz; toplam ya da adet soran bir soruda deneyin.", { metric: humanize(valueCol) }),
     };
   }
 
   const dims: Dimension[] = [];
   const multi = from.length > 1;
-  for (const t of from) {
-    const profile = tables.find((p) => p.table === t.name);
-    if (!profile) return { ok: false, reason: MULTI_STEP };
+  for (const tbl of from) {
+    const profile = tables.find((p) => p.table === tbl.name);
+    if (!profile) return { ok: false, reason: multiStep() };
     for (const col of profile.columns.filter(usableDim)) {
-      dims.push({ label: multi ? `${t.name}.${col.name}` : col.name, ref: [t.alias, col.name] });
+      dims.push({ label: multi ? `${tbl.name}.${col.name}` : col.name, ref: [tbl.alias, col.name] });
     }
   }
-  if (dims.length === 0) return { ok: false, reason: "Veride kırılım yapılabilecek kategorik bir sütun yok." };
+  if (dims.length === 0) return { ok: false, reason: t("Veride kırılım yapılabilecek kategorik bir sütun yok.") };
   // Az değerli kırılımlar daha okunur; çok değerliler sona.
   const distinctOf = (d: Dimension) =>
     from.flatMap((t) => tables.find((p) => p.table === t.name)?.columns ?? []).find((c) => c.name === d.ref[1])?.distinct ?? 0;
@@ -190,7 +192,7 @@ export function partialPeriodNote(unit: LatestPlan["unit"], periodStart: string,
   const months = unit === "month" ? 1 : unit === "quarter" ? 3 : 12;
   const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 0));
   if (last >= end || last < start) return null;
-  return `Dikkat: ${label} dönemi verisi ${dayFmt.format(last)} tarihinde bitiyor; dönem tamamlanmadığı için değişimin bir kısmı eksik günlerden kaynaklanıyor olabilir.`;
+  return t("Dikkat: {period} dönemi verisi {date} tarihinde bitiyor; dönem tamamlanmadığı için değişimin bir kısmı eksik günlerden kaynaklanıyor olabilir.", { period: label, date: dayFmt().format(last) });
 }
 
 /* ---------- Katkı hesabı ---------- */
@@ -218,12 +220,12 @@ export function decompose(
 ): Segment[] {
   const map = new Map<string, Segment>();
   for (const r of rows) {
-    const t = String(r[timeCol]);
-    if (t !== from && t !== to) continue;
-    const key = r[DIM_KEY] === null || r[DIM_KEY] === undefined ? "(boş)" : String(r[DIM_KEY]);
+    const period = String(r[timeCol]);
+    if (period !== from && period !== to) continue;
+    const key = r[DIM_KEY] === null || r[DIM_KEY] === undefined ? t("(boş)") : String(r[DIM_KEY]);
     const v = typeof r[valueCol] === "number" ? (r[valueCol] as number) : 0;
     const seg = map.get(key) ?? { key, before: 0, after: 0, delta: 0 };
-    if (t === from) seg.before += v;
+    if (period === from) seg.before += v;
     else seg.after += v;
     seg.delta = seg.after - seg.before;
     map.set(key, seg);
@@ -246,23 +248,24 @@ export function reconciles(segments: Segment[], before: number, after: number): 
 
 /* ---------- Anlatım ---------- */
 
-const nf = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
-const compact = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
-const pct = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
-const share = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 0 });
-const monthFmt = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" });
-const dayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/* Biçimleyiciler o anki dile göre kurulur. */
+const nf = () => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 });
+const compact = () => new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 });
+const pct = () => new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const share = () => new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 0 });
+const monthFmt = () => new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric", timeZone: "UTC" });
+const dayFmt = () => new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export const fmtNum = (v: number) => (Math.abs(v) >= 10_000 ? compact.format(v) : nf.format(v));
+export const fmtNum = (v: number) => (Math.abs(v) >= 10_000 ? compact().format(v) : nf().format(v));
 export const fmtDelta = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "") + fmtNum(Math.abs(v));
-export const fmtChange = (before: number, after: number) => (before === 0 ? "yeni" : pct.format((after - before) / Math.abs(before)));
+export const fmtChange = (before: number, after: number) => (before === 0 ? t("yeni") : pct().format((after - before) / Math.abs(before)));
 
 /** Ay başı tarihleri ay adıyla, diğerlerini gün ile yazar. */
 export function periodLabel(iso: string, periods: string[]): string {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return iso;
   const monthly = periods.every((p) => p.slice(8, 10) === "01");
-  return (monthly ? monthFmt : dayFmt).format(d);
+  return (monthly ? monthFmt() : dayFmt()).format(d);
 }
 
 export interface WhyStory {
@@ -279,29 +282,36 @@ export function describeWhy(
   best: DimBreakdown | null,
 ): WhyStory {
   const total = after - before;
-  const head = `${humanize(metric)}, ${fromLabel} → ${toLabel} arasında ${fmtNum(before)} → ${fmtNum(after)} (${fmtChange(before, after)}).`;
-  if (total === 0 || !best) return { headline: `${head} İki dönem arasında net bir değişim yok.`, details: [] };
+  const head = t("{metric}, {from} → {to} arasında {before} → {after} ({change}).", { metric: humanize(metric), from: fromLabel, to: toLabel, before: fmtNum(before), after: fmtNum(after), change: fmtChange(before, after) });
+  if (total === 0 || !best) return { headline: `${head} ${t("İki dönem arasında net bir değişim yok.")}`, details: [] };
 
-  const direction = total > 0 ? "artışın" : "düşüşün";
+  
   const sign = Math.sign(total);
   const drivers = best.segments.filter((s) => s.delta * sign > 0);
   const [top] = drivers;
   const details: string[] = [];
 
   if (best.topShare < 0.4) {
-    details.push(`Değişim tek bir ${humanize(best.dim).toLocaleLowerCase("tr-TR")} değerinde yoğunlaşmıyor; ${drivers.length} farklı değere yayılmış.`);
+    details.push(t("Değişim tek bir {dim} değerinde yoğunlaşmıyor; {n} farklı değere yayılmış.", { dim: humanize(best.dim).toLocaleLowerCase(locale()), n: drivers.length }));
   } else {
     // Sayıya gelen ek ses uyumuyla değişir (%62'si / %70'i); ek gerektirmeyen kalıp kullanılır.
     details.push(
-      `En büyük etken ${humanize(best.dim)} → ${top.key}: ${direction} ${share.format(Math.min(best.topShare, 1))} kadarı (${fmtNum(top.before)} → ${fmtNum(top.after)}, ${fmtChange(top.before, top.after)}).`,
+      t(total > 0 ? t("En büyük etken {dim} → {key}: artışın {share} kadarı ({before} → {after}, {change}).") : t("En büyük etken {dim} → {key}: düşüşün {share} kadarı ({before} → {after}, {change})."), {
+        dim: humanize(best.dim),
+        key: top.key,
+        share: share().format(Math.min(best.topShare, 1)),
+        before: fmtNum(top.before),
+        after: fmtNum(top.after),
+        change: fmtChange(top.before, top.after),
+      }),
     );
     const second = drivers[1];
     if (second && (second.delta * sign) / Math.abs(total) >= 0.15) {
-      details.push(`Onu ${second.key} izliyor (${fmtDelta(second.delta)}).`);
+      details.push(t("Onu {key} izliyor ({delta}).", { key: second.key, delta: fmtDelta(second.delta) }));
     }
   }
   const counter = best.segments.find((s) => s.delta * sign < 0 && Math.abs(s.delta) / Math.abs(total) >= 0.1);
-  if (counter) details.push(`Buna karşın ${counter.key} ters yönde ${fmtDelta(counter.delta)} değişti.`);
+  if (counter) details.push(t("Buna karşın {key} ters yönde {delta} değişti.", { key: counter.key, delta: fmtDelta(counter.delta) }));
   return { headline: head, details };
 }
 
@@ -332,13 +342,13 @@ export async function explainChange(
   };
   const before = valueAt(from);
   const after = valueAt(to);
-  if (before === null || after === null) return { ok: false, reason: "Seçilen dönemlerden birinde değer yok." };
+  if (before === null || after === null) return { ok: false, reason: t("Seçilen dönemlerden birinde değer yok.") };
 
   let parsed: unknown;
   try {
     parsed = await runner.parseSql(args.sql);
   } catch {
-    return { ok: false, reason: "Sorgu çözümlenemedi." };
+    return { ok: false, reason: t("Sorgu çözümlenemedi.") };
   }
   const plan = planBreakdown(parsed, timeCol, valueCol, args.tables);
   if (!plan.ok) return plan;
@@ -355,11 +365,11 @@ export async function explainChange(
     if (segments.length < 2) continue;
     // Kırılım orijinal sonuçla tutmuyorsa sorgu yapısı beklenenden farklıdır; yanlış bir hikâye anlatmaktansa vazgeç.
     if (!reconciles(segments, before, after)) {
-      return { ok: false, reason: "Kırılım toplamı orijinal sonuçla doğrulanamadı; bu sorgu için analiz güvenilir olmaz." };
+      return { ok: false, reason: t("Kırılım toplamı orijinal sonuçla doğrulanamadı; bu sorgu için analiz güvenilir olmaz.") };
     }
     breakdowns.push(rankBreakdown(dim.label, segments));
   }
-  if (breakdowns.length === 0) return { ok: false, reason: "Bu dönemlerde birden fazla değeri olan bir kırılım bulunamadı." };
+  if (breakdowns.length === 0) return { ok: false, reason: t("Bu dönemlerde birden fazla değeri olan bir kırılım bulunamadı.") };
 
   breakdowns.sort((a, b) => b.topShare - a.topShare);
   const label = (p: string) => periodLabel(p, result.rows.map((r) => String(r[timeCol])));

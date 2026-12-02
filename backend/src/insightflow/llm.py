@@ -129,6 +129,7 @@ class QueryContext:
     tables: list[TableSchema] = field(default_factory=list)
     relationships: list[Relationship] = field(default_factory=list)
     glossary: list[GlossaryEntry] = field(default_factory=list)
+    language: str = "tr"
 
     @property
     def extra_table_names(self) -> list[str]:
@@ -170,6 +171,16 @@ def build_user_content(ctx: QueryContext, previous: PreviousAttempt | None = Non
     return json.dumps(payload, ensure_ascii=False)
 
 
+# Arayüz İngilizceyken sistem talimatına eklenir; Türkçe davranış (ve değerlendirme sonuçları) değişmez.
+LANGUAGE_NOTE = {
+    "en": """
+
+DİL: Kullanıcı arayüzü İngilizce. Soru İngilizce ya da Türkçe olabilir. explanation ve reason alanlarını İngilizce
+yaz (teknik olmayan tek cümle). Sonuç sütunlarına anlamlı, İngilizce, snake_case takma adlar ver; tablo ve sütun
+adlarını şemada nasıl yazıyorsa öyle kullan (çevirme).""",
+}
+
+
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
 
 
@@ -180,7 +191,7 @@ def strip_code_fence(text: str) -> str:
 
 
 class Summarizer(Protocol):
-    async def summarize(self, question: str, columns: list[str], rows: list[list[object]]) -> str: ...
+    async def summarize(self, question: str, columns: list[str], rows: list[list[object]], language: str = "tr") -> str: ...
 
 
 def build_summary_content(question: str, columns: list[str], rows: list[list[object]]) -> str:
@@ -202,18 +213,21 @@ class GeminiSqlGenerator:
         # Tekrar denemelerde zinciri kaydırıp başka modelle ve biraz çeşitlilikle dene.
         shift = (attempt - 1) % len(self._models)
         return await self._structured(
-            SYSTEM_PROMPT,
+            SYSTEM_PROMPT + LANGUAGE_NOTE.get(ctx.language, ""),
             build_user_content(ctx, previous),
             LlmSqlOutput,
             temperature=0 if attempt == 1 else 0.4,
             models=self._models[shift:] + self._models[:shift],
         )
 
-    async def summarize(self, question: str, columns: list[str], rows: list[list[object]]) -> str:
-        from insightflow.summary import SUMMARY_PROMPT
+    async def summarize(self, question: str, columns: list[str], rows: list[list[object]], language: str = "tr") -> str:
+        from insightflow.summary import SUMMARY_LANGUAGE_NOTE, SUMMARY_PROMPT
 
         output = await self._structured(
-            SUMMARY_PROMPT, build_summary_content(question, columns, rows), LlmSummaryOutput, temperature=0.2
+            SUMMARY_PROMPT + SUMMARY_LANGUAGE_NOTE.get(language, ""),
+            build_summary_content(question, columns, rows),
+            LlmSummaryOutput,
+            temperature=0.2,
         )
         return output.summary.strip()
 

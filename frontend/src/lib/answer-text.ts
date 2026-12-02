@@ -7,14 +7,15 @@
 import { columnRoles, humanize, isRate } from "./chart-spec";
 import type { QueryResult } from "./data/types";
 import { describeCorrelation } from "./explore";
+import { locale, t } from "./i18n";
 import { fmtChange, fmtNum, periodLabel } from "./why";
 
-const pct = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 1 });
+const pct = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
 /** Toplamın payı ancak toplanabilir değerlerde anlamlı; ortalama/oran/medyan gibi adlarda pay verilmez. */
 const NON_ADDITIVE = /(ort|avg|mean|ortalama|medyan|median|oran|rate|ratio|yuzde|yüzde|percent|min|max|en_)/i;
 
 const toNum = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const label = (v: unknown) => (v === null || v === undefined || v === "" ? "(boş)" : String(v));
+const label = (v: unknown) => (v === null || v === undefined || v === "" ? t("(boş)") : String(v));
 
 function fmt(result: QueryResult, col: string, v: number): string {
   return isRate(result, col) ? pct.format(v) : fmtNum(v);
@@ -38,17 +39,18 @@ function rankingAnswer(result: QueryResult, dim: string, value: string, partial 
   const sorted = [...rows].sort((a, b) => b.v - a.v);
   const top = sorted[0];
   const bottom = sorted[sorted.length - 1];
-  const name = humanize(value).toLocaleLowerCase("tr-TR");
+  const name = humanize(value).toLocaleLowerCase(locale());
   const total = rows.reduce((a, r) => a + r.v, 0);
   const shareable = !partial && !isRate(result, value) && !NON_ADDITIVE.test(value) && rows.every((r) => r.v >= 0) && total > 0;
 
-  const sentences = [`En yüksek ${name}: ${top.key} (${fmt(result, value, top.v)}${shareable ? `, toplamın ${pct.format(top.v / total)} kadarı` : ""}).`];
-  sentences.push(`En düşük: ${bottom.key} (${fmt(result, value, bottom.v)}).`);
+  const share = shareable ? t(", toplamın {pct} kadarı", { pct: pct.format(top.v / total) }) : "";
+  const sentences = [t("En yüksek {name}: {key} ({value}{share}).", { name, key: top.key, value: fmt(result, value, top.v), share })];
+  sentences.push(t("En düşük: {key} ({value}).", { key: bottom.key, value: fmt(result, value, bottom.v) }));
   if (shareable && rows.length > 4) {
     const top3 = sorted.slice(0, 3).reduce((a, r) => a + r.v, 0);
-    sentences.push(`İlk 3 değer toplamın ${pct.format(top3 / total)} kadarını oluşturuyor.`);
+    sentences.push(t("İlk 3 değer toplamın {pct} kadarını oluşturuyor.", { pct: pct.format(top3 / total) }));
   } else if (rows.length === 2 && bottom.v > 0 && top.v / bottom.v >= 1.1) {
-    sentences.push(`${top.key}, ${bottom.key} değerinin ${fmtNum(Math.round((top.v / bottom.v) * 10) / 10)} katı.`);
+    sentences.push(t("{a}, {b} değerinin {x} katı.", { a: top.key, b: bottom.key, x: fmtNum(Math.round((top.v / bottom.v) * 10) / 10) }));
   }
   return sentences.join(" ");
 }
@@ -70,7 +72,7 @@ function trendAnswer(result: QueryResult, time: string, value: string): string |
     ? `${pct.format(first.v)} → ${pct.format(last.v)}`
     : `${fmtNum(first.v)} → ${fmtNum(last.v)} (${fmtChange(first.v, last.v)})`;
   const sentences = [`${name}, ${at(first.t)} → ${at(last.t)}: ${change}.`];
-  if (points.length >= 3) sentences.push(`En yüksek dönem ${at(peak.t)} (${fmt(result, value, peak.v)}), en düşük ${at(low.t)} (${fmt(result, value, low.v)}).`);
+  if (points.length >= 3) sentences.push(t("En yüksek dönem {peak} ({pv}), en düşük {low} ({lv}).", { peak: at(peak.t), pv: fmt(result, value, peak.v), low: at(low.t), lv: fmt(result, value, low.v) }));
   return sentences.join(" ");
 }
 
@@ -80,7 +82,7 @@ function latestLeaderAnswer(result: QueryResult, time: string, dim: string, valu
   const last = periods[periods.length - 1];
   const rows = result.rows.filter((r) => String(r[time]) === last);
   const ranking = rankingAnswer({ ...result, rows }, dim, value);
-  return ranking ? `${periodLabel(last, periods)} döneminde: ${ranking}` : null;
+  return ranking ? t("{period} döneminde: {ranking}", { period: periodLabel(last, periods), ranking }) : null;
 }
 
 /** `partial`: sonuç satır sınırında kesildi; toplamın payı eksik toplamla hesaplanacağı için verilmez. */

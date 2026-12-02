@@ -18,6 +18,7 @@ import { buildOption, chartHeight, formatKpi, PRINT_THEME } from "./chart-option
 import { buildChartSpec, columnRoles, isRate } from "./chart-spec";
 import type { QueryResult } from "./data/types";
 import { formatCell } from "./format";
+import { locale, t } from "@/lib/i18n";
 
 echarts.use([LineChart, BarChart, PieChart, ScatterChart, GridComponent, LegendComponent, SVGRenderer]);
 
@@ -48,7 +49,7 @@ const CHART_PX = 720;
 export const TABLE_MAX_ROWS = 25;
 const CHART_TABLE_MAX_ROWS = 15;
 
-const dateTimeFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const dateTimeFmt = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 async function loadFont(weight: "Regular" | "SemiBold"): Promise<string> {
   const res = await fetch(`/fonts/report/IBMPlexSans-${weight}.ttf`);
@@ -166,7 +167,7 @@ function drawTable(doc: jsPDF, cur: Cursor, result: QueryResult, maxRows: number
   });
   cur.y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
   if (result.rows.length > maxRows) {
-    text(doc, cur, `İlk ${maxRows} satır gösteriliyor (toplam ${result.rows.length.toLocaleString("tr-TR")}).`, { size: 7.5, color: MUTED });
+    text(doc, cur, t("İlk {n} satır gösteriliyor (toplam {total}).", { n: maxRows, total: result.rows.length.toLocaleString(locale()) }), { size: 7.5, color: MUTED });
   }
   cur.y += 3;
 }
@@ -179,7 +180,7 @@ export interface ReportOptions {
 
 function drawCover(doc: jsPDF, cur: Cursor, items: ReportItem[], options: ReportOptions) {
   const generatedAt = options.generatedAt ?? new Date();
-  const title = options.title?.trim() || "InsightFlow analiz raporu";
+  const title = options.title?.trim() || t("InsightFlow analiz raporu");
 
   doc.setFillColor(...LOCAL);
   doc.rect(PAGE.margin, cur.y, 14, 1.2, "F");
@@ -195,7 +196,7 @@ function drawCover(doc: jsPDF, cur: Cursor, items: ReportItem[], options: Report
     doc.setFillColor(245, 247, 255);
     doc.roundedRect(PAGE.margin, cur.y, CONTENT_W, noteH, 2, 2, "FD");
     doc.setFont(FONT, "bold").setFontSize(8.5).setTextColor(...OUTBOUND);
-    doc.text("YÖNETİCİ NOTU & RAPOR ÖZETİ", PAGE.margin + 5, cur.y + 6);
+    doc.text(t("YÖNETİCİ NOTU & RAPOR ÖZETİ"), PAGE.margin + 5, cur.y + 6);
     doc.setFont(FONT, "normal").setFontSize(9).setTextColor(...INK);
     doc.text(noteLines, PAGE.margin + 5, cur.y + 11);
     cur.y += noteH + 6;
@@ -206,11 +207,11 @@ function drawCover(doc: jsPDF, cur: Cursor, items: ReportItem[], options: Report
   doc.setFillColor(247, 249, 250);
   doc.roundedRect(PAGE.margin, cur.y, CONTENT_W, boxH, 2, 2, "FD");
   doc.setFont(FONT, "bold").setFontSize(8.5).setTextColor(...LOCAL);
-  doc.text("Bu rapor tarayıcında oluşturuldu", PAGE.margin + 5, cur.y + 6.5);
+  doc.text(t("Bu rapor tarayıcında oluşturuldu"), PAGE.margin + 5, cur.y + 6.5);
   doc.setFont(FONT, "normal").setFontSize(8).setTextColor(...MUTED);
   doc.text(
     doc.splitTextToSize(
-      "Veri dosyası hiçbir sunucuya yüklenmedi; sorgular cihazında çalıştı. Yapay zekâya yalnızca sütun adları ve tipleri, onay verildiyse yönetici özeti için toplu sonuç tabloları gönderildi.",
+      t("Veri dosyası hiçbir sunucuya yüklenmedi; sorgular cihazında çalıştı. Yapay zekâya yalnızca sütun adları ve tipleri, onay verildiyse yönetici özeti için toplu sonuç tabloları gönderildi."),
       CONTENT_W - 10,
     ),
     PAGE.margin + 5,
@@ -227,15 +228,15 @@ function drawFooters(doc: jsPDF) {
     doc.setDrawColor(...LINE);
     doc.line(PAGE.margin, PAGE.h - PAGE.margin - 4, PAGE.w - PAGE.margin, PAGE.h - PAGE.margin - 4);
     doc.setFont(FONT, "normal").setFontSize(7.5).setTextColor(...MUTED);
-    doc.text("InsightFlow · tarayıcıda oluşturuldu", PAGE.margin, PAGE.h - PAGE.margin + 1);
+    doc.text(t("InsightFlow · tarayıcıda oluşturuldu"), PAGE.margin, PAGE.h - PAGE.margin + 1);
     doc.text(`Sayfa ${p} / ${total}`, PAGE.w - PAGE.margin, PAGE.h - PAGE.margin + 1, { align: "right" });
   }
 }
 
 export async function buildReport(items: ReportItem[], options: ReportOptions = {}): Promise<jsPDF> {
-  if (items.length === 0) throw new Error("Rapor için en az bir analiz gerekli.");
+  if (items.length === 0) throw new Error(t("Rapor için en az bir analiz gerekli."));
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
-  const title = options.title?.trim() || "InsightFlow analiz raporu";
+  const title = options.title?.trim() || t("InsightFlow analiz raporu");
   doc.setProperties({ title, creator: "InsightFlow" });
   await registerFonts(doc);
   // jsPDF'in varsayılan 0,2 mm çizgisi kutu ve ayırıcılarda ağır duruyor; ince saç çizgisi kullan.
@@ -255,13 +256,13 @@ export async function buildReport(items: ReportItem[], options: ReportOptions = 
         cur.y += 7;
       }
     }
-    text(doc, cur, `ANALİZ ${index + 1} · ${item.datasetName.toLocaleUpperCase("tr-TR")} · ${dateTimeFmt.format(item.createdAt)}`, { size: 7, color: MUTED, gap: 1.5 });
+    text(doc, cur, `${t("ANALİZ {n}", { n: index + 1 })} · ${item.datasetName.toLocaleUpperCase(locale())} · ${dateTimeFmt.format(item.createdAt)}`, { size: 7, color: MUTED, gap: 1.5 });
     text(doc, cur, item.question, { size: 14, bold: true, gap: 1.5 });
     if (item.answer) text(doc, cur, item.answer, { size: 10.5, gap: 2 });
-    if (item.explanation) text(doc, cur, item.answer ? `Nasıl hesaplandı: ${item.explanation}` : item.explanation, { size: 9.5, color: MUTED, gap: 4 });
+    if (item.explanation) text(doc, cur, item.answer ? t("Nasıl hesaplandı: {x}", { x: item.explanation }) : item.explanation, { size: 9.5, color: MUTED, gap: 4 });
 
     if (item.result.rows.length === 0) {
-      text(doc, cur, "Sorgu çalıştı ama koşula uyan kayıt yok.", { size: 9.5, color: MUTED, gap: 4 });
+      text(doc, cur, t("Sorgu çalıştı ama koşula uyan kayıt yok."), { size: 9.5, color: MUTED, gap: 4 });
     } else {
       const drewChart = await drawChart(doc, cur, item);
       // Grafiğin yanında küçük sonuçlarda veri tablosu da verilir: baskıda değerler okunabilsin.
@@ -279,7 +280,7 @@ export async function buildReport(items: ReportItem[], options: ReportOptions = 
       doc.setFillColor(...OUTBOUND);
       doc.rect(PAGE.margin, cur.y, 0.8, h, "F");
       doc.setFontSize(7.5).setTextColor(...MUTED);
-      doc.text("YÖNETİCİ ÖZETİ", PAGE.margin + 4, cur.y + 3.5);
+      doc.text(t("YÖNETİCİ ÖZETİ"), PAGE.margin + 4, cur.y + 3.5);
       doc.setFontSize(10).setTextColor(...INK);
       doc.text(lines, PAGE.margin + 4, cur.y + 8.5);
       cur.y += h + 4;

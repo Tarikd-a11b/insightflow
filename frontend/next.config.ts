@@ -37,6 +37,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUpstream}/:path*` }];
   },
+  // Tanıtım sayfası kaldırıldı; uygulama kök adreste. Eski bağlantılar kırılmasın.
+  async redirects() {
+    return [{ source: "/uygulama", destination: "/", permanent: true }];
+  },
   async headers() {
     return [
       {

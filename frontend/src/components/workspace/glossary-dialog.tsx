@@ -3,6 +3,7 @@
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DEFINITION_MAX, MAX_GLOSSARY, TERM_MAX, validateEntry, type GlossaryEntry } from "@/lib/glossary";
+import { t } from "@/lib/i18n";
 
 /**
  * İş terimleri sözlüğü penceresi. Kullanıcı şirketine özgü terimleri tanımlar; tanımlar her soruda şemanın yanında
@@ -85,19 +86,18 @@ export function GlossaryDialog({
         <header className="flex items-start gap-3 border-b px-5 py-4">
           <div className="flex flex-col gap-1">
             <h2 id="glossary-title" className="font-heading text-xl font-medium">
-              İş terimleri sözlüğü
+              {t("İş terimleri sözlüğü")}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Şirketinde bir terim özel bir anlam taşıyorsa burada tanımla. Örneğin &ldquo;aktif müşteri&rdquo; senin için &ldquo;son 90
-              günde sipariş veren&rdquo; demekse, model bu tanımı kendi tahmini yerine uygular.{" "}
-              <span className="text-foreground">Bir terimin tanımı yalnızca o terim soruda geçtiğinde şemayla birlikte modele gider; veri satırı gitmez.</span>
+              {t("Şirketinde bir terim özel bir anlam taşıyorsa burada tanımla. Örneğin “aktif müşteri” senin için “son 90 günde sipariş veren” demekse, model bu tanımı kendi tahmini yerine uygular.")}{" "}
+              <span className="text-foreground">{t("Bir terimin tanımı yalnızca o terim soruda geçtiğinde şemayla birlikte modele gider; veri satırı gitmez.")}</span>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="ml-auto grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground hover:text-foreground"
-            aria-label="Pencereyi kapat"
+            aria-label={t("Pencereyi kapat")}
           >
             <X className="size-4" />
           </button>
@@ -105,9 +105,9 @@ export function GlossaryDialog({
 
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
           {/* Ana sayfadaki soru formuyla karışmasın diye <form> değil; Enter terim alanında kaydeder. */}
-          <div role="group" aria-label="Terim ekle" className="flex flex-col gap-2 rounded-lg border bg-card p-3">
+          <div role="group" aria-label={t("Terim ekle")} className="flex flex-col gap-2 rounded-lg border bg-card p-3">
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Terim
+              {t("Terim")}
               <input
                 ref={termRef}
                 value={term}
@@ -119,18 +119,18 @@ export function GlossaryDialog({
                     save();
                   }
                 }}
-                placeholder="ör. aktif müşteri"
+                placeholder={t("ör. aktif müşteri")}
                 className="rounded-md border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-outbound/60"
               />
             </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Tanım
+              {t("Tanım")}
               <textarea
                 value={definition}
                 rows={2}
                 maxLength={DEFINITION_MAX}
                 onChange={(e) => setDefinition(e.target.value)}
-                placeholder="ör. Son 90 günde en az bir siparişi olan müşteri."
+                placeholder={t("ör. Son 90 günde en az bir siparişi olan müşteri.")}
                 className="resize-none rounded-md border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-outbound/60"
               />
             </label>
@@ -145,7 +145,7 @@ export function GlossaryDialog({
               </span>
               {editing !== undefined && (
                 <button type="button" onClick={resetForm} className="rounded-md border bg-card px-3 py-1.5 text-sm hover:bg-muted">
-                  Vazgeç
+                  {t("Vazgeç")}
                 </button>
               )}
               <button
@@ -155,13 +155,13 @@ export function GlossaryDialog({
                 className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40"
               >
                 {editing === undefined ? <Plus className="size-3.5" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}
-                {editing === undefined ? "Ekle" : "Güncelle"}
+                {editing === undefined ? t("Ekle") : t("Güncelle")}
               </button>
             </div>
           </div>
 
           {entries.length > 0 && (
-            <ul aria-label="Tanımlı terimler" className="flex flex-col gap-2">
+            <ul aria-label={t("Tanımlı terimler")} className="flex flex-col gap-2">
               {entries.map((e) => (
                 <li key={e.term} className="flex items-start gap-3 rounded-lg border border-outbound/40 bg-card p-3">
                   <span className="flex min-w-0 flex-col gap-0.5">
@@ -172,7 +172,7 @@ export function GlossaryDialog({
                     <button
                       type="button"
                       onClick={() => edit(e)}
-                      aria-label={`${e.term} terimini düzenle`}
+                      aria-label={t("{term} terimini düzenle", { term: e.term })}
                       className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
                       <Pencil className="size-3.5" />
@@ -197,7 +197,7 @@ export function GlossaryDialog({
           {pending.length > 0 && (
             <section aria-labelledby="glossary-suggestions" className="flex flex-col gap-2">
               <h3 id="glossary-suggestions" className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Bu veri için örnek terimler
+                {t("Bu veri için örnek terimler")}
               </h3>
               <ul className="flex flex-col gap-1.5">
                 {pending.map((s) => (
@@ -223,15 +223,15 @@ export function GlossaryDialog({
 
         <footer className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
           <span className="mr-auto text-xs text-muted-foreground">
-            {entries.length > 0 ? `${entries.length} terim · yalnızca soruda geçenler gider · bu tarayıcıda saklanır` : "Sözlük boş; modele yalnızca şema gider"}
+            {entries.length > 0 ? t("{n} terim · yalnızca soruda geçenler gider · bu tarayıcıda saklanır", { n: entries.length }) : t("Sözlük boş; modele yalnızca şema gider")}
           </span>
           {entries.length > 0 && (
             <button type="button" onClick={() => onChange([])} className="rounded-md border bg-card px-3 py-1.5 text-sm hover:bg-muted">
-              Sözlüğü temizle
+              {t("Sözlüğü temizle")}
             </button>
           )}
           <button type="button" onClick={onClose} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90">
-            Tamam
+            {t("Tamam")}
           </button>
         </footer>
       </div>

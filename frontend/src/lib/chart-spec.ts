@@ -1,14 +1,15 @@
 import type { ChartKind } from "./api";
 import type { QueryResult } from "./data/types";
+import { t } from "@/lib/i18n";
 
 /**
  * Sonuç tablosundan grafik tanımı çıkarır. Modelin önerdiği tür (`hint`) bir ipucudur; sonucun şekli
  * o türe uymuyorsa şekle en uygun tür seçilir, hiçbiri uymuyorsa tablo gösterilir.
  */
 
-export const MAX_SERIES = 4; // Paletin ilk 4 rengi doğrulandı; fazlası "Diğer"e katlanır.
+export const MAX_SERIES = 4; // Paletin ilk 4 rengi doğrulandı; fazlası t("Diğer")e katlanır.
 const MAX_BAR_ROWS = 30;
-const OTHER = "Diğer";
+const OTHER = t("Diğer");
 
 export type ColumnRole = "time" | "number" | "category";
 
@@ -184,12 +185,12 @@ export interface ChartKindOption {
 export function getAvailableChartKinds(result: QueryResult): ChartKindOption[] {
   if (result.rows.length === 0) {
     return [
-      { kind: "bar", label: "Sütun", available: false, reason: "Boş sonuç tablosu" },
-      { kind: "line", label: "Çizgi", available: false, reason: "Boş sonuç tablosu" },
-      { kind: "donut", label: "Halka", available: false, reason: "Boş sonuç tablosu" },
-      { kind: "scatter", label: "Dağılım", available: false, reason: "Boş sonuç tablosu" },
-      { kind: "kpi", label: "KPI", available: false, reason: "Boş sonuç tablosu" },
-      { kind: "table", label: "Tablo", available: true },
+      { kind: "bar", label: t("Sütun"), available: false, reason: t("Boş sonuç tablosu") },
+      { kind: "line", label: t("Çizgi"), available: false, reason: t("Boş sonuç tablosu") },
+      { kind: "donut", label: t("Halka"), available: false, reason: t("Boş sonuç tablosu") },
+      { kind: "scatter", label: t("Dağılım"), available: false, reason: t("Boş sonuç tablosu") },
+      { kind: "kpi", label: "KPI", available: false, reason: t("Boş sonuç tablosu") },
+      { kind: "table", label: t("Tablo"), available: true },
     ];
   }
 
@@ -205,24 +206,24 @@ export function getAvailableChartKinds(result: QueryResult): ChartKindOption[] {
   const barOk = labelCols.length === 1 && numbers.length >= 1 && rowCount >= 1 && rowCount <= MAX_BAR_ROWS;
   const barReason = !barOk
     ? rowCount > MAX_BAR_ROWS
-      ? `Çok fazla kategori (${rowCount} satır, maksimum ${MAX_BAR_ROWS})`
+      ? t("Çok fazla kategori ({n} satır, maksimum {max})", { n: rowCount, max: MAX_BAR_ROWS })
       : numbers.length === 0
-      ? "Sayısal sütun bulunamadı"
+      ? t("Sayısal sütun bulunamadı")
       : labelCols.length === 0
-      ? "Kategori veya zaman sütunu gerekli"
-      : "Çoklu kategori boyutu bar grafiğine uygun değil"
+      ? t("Kategori veya zaman sütunu gerekli")
+      : t("Çoklu kategori boyutu bar grafiğine uygun değil")
     : undefined;
 
   // Line check
   const lineOk = ((times.length === 1 && numbers.length >= 1) || (cats.length === 1 && numbers.length === 1)) && rowCount >= 2;
   const lineReason = !lineOk
     ? rowCount < 2
-      ? "Trend grafiği için en az 2 veri noktası gerekli"
+      ? t("Trend grafiği için en az 2 veri noktası gerekli")
       : times.length === 0 && cats.length !== 1
-      ? "Zaman sütunu (tarih) veya sıralı seri gerekli"
+      ? t("Zaman sütunu (tarih) veya sıralı seri gerekli")
       : numbers.length === 0
-      ? "Sayısal değer sütunu gerekli"
-      : "Zaman serisi yapısına uymuyor"
+      ? t("Sayısal değer sütunu gerekli")
+      : t("Zaman serisi yapısına uymuyor")
     : undefined;
 
   // Donut check
@@ -233,41 +234,41 @@ export function getAvailableChartKinds(result: QueryResult): ChartKindOption[] {
   const donutOk = labelCols.length === 1 && numbers.length >= 1 && rowCount >= 2 && rowCount <= 12 && !hasNegative;
   const donutReason = !donutOk
     ? rowCount < 2
-      ? "Paylaşım oranı için en az 2 kategori gerekli"
+      ? t("Paylaşım oranı için en az 2 kategori gerekli")
       : rowCount > 12
-      ? `Halka grafik için çok fazla dilim (${rowCount} satır, maksimum 12)`
+      ? t("Halka grafik için çok fazla dilim ({n} satır, maksimum 12)", { n: rowCount })
       : numbers.length === 0
-      ? "Sayısal pay sütunu gerekli"
+      ? t("Sayısal pay sütunu gerekli")
       : hasNegative
-      ? "Negatif değerler pasta/halka grafikte gösterilemez"
-      : "Tek kategori ve pozitif sayısal sütun gerekli"
+      ? t("Negatif değerler pasta/halka grafikte gösterilemez")
+      : t("Tek kategori ve pozitif sayısal sütun gerekli")
     : undefined;
 
   // Scatter check
   const scatterOk = numbers.length >= 2 && rowCount >= 3;
   const scatterReason = !scatterOk
     ? numbers.length < 2
-      ? "Korelasyon için en az 2 sayısal sütun gerekli"
-      : "Dağılım için en az 3 satır veri gerekli"
+      ? t("Korelasyon için en az 2 sayısal sütun gerekli")
+      : t("Dağılım için en az 3 satır veri gerekli")
     : undefined;
 
   // KPI check
   const kpiOk = rowCount === 1 && numbers.length >= 1 && numbers.length <= 6;
   const kpiReason = !kpiOk
     ? rowCount !== 1
-      ? "KPI yalnızca tek satırlık özet sonuçlar içindir"
+      ? t("KPI yalnızca tek satırlık özet sonuçlar içindir")
       : numbers.length === 0
-      ? "Sayısal metrik bulunamadı"
-      : "6'dan fazla metrik kartı desteklenmez"
+      ? t("Sayısal metrik bulunamadı")
+      : t("6'dan fazla metrik kartı desteklenmez")
     : undefined;
 
   return [
-    { kind: "bar", label: "Sütun", available: barOk, reason: barReason },
-    { kind: "line", label: "Çizgi", available: lineOk, reason: lineReason },
-    { kind: "donut", label: "Halka", available: donutOk, reason: donutReason },
-    { kind: "scatter", label: "Dağılım", available: scatterOk, reason: scatterReason },
+    { kind: "bar", label: t("Sütun"), available: barOk, reason: barReason },
+    { kind: "line", label: t("Çizgi"), available: lineOk, reason: lineReason },
+    { kind: "donut", label: t("Halka"), available: donutOk, reason: donutReason },
+    { kind: "scatter", label: t("Dağılım"), available: scatterOk, reason: scatterReason },
     { kind: "kpi", label: "KPI", available: kpiOk, reason: kpiReason },
-    { kind: "table", label: "Tablo", available: true },
+    { kind: "table", label: t("Tablo"), available: true },
   ];
 }
 

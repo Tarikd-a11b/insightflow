@@ -6,6 +6,7 @@ import { MAX_SHARED_VALUES, normalizeValues, sampleValueCandidates, type SharedV
 import { PRIMARY_TABLE } from "@/lib/data/tables";
 import type { ColumnProfile } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 /** `key`: ana tabloda sütun adı, ek tablolarda `tablo.sütun` (paylaşılan değerlerin anahtarı). */
 type Preview = { key: string; values: string[] };
@@ -56,7 +57,7 @@ export function SampleValuesDialog({
         setSelected(new Set(Object.keys(shared).length ? Object.keys(shared) : usable.map((p) => p.key)));
         setError(null);
       })
-      .catch(() => alive && setError("Değerler okunamadı."));
+      .catch(() => alive && setError(t("Değerler okunamadı.")));
     return () => {
       alive = false;
     };
@@ -94,19 +95,18 @@ export function SampleValuesDialog({
         <header className="flex items-start gap-3 border-b px-5 py-4">
           <div className="flex flex-col gap-1">
             <h2 id="sample-values-title" className="font-heading text-xl font-medium">
-              Örnek değerleri paylaş
+              {t("Örnek değerleri paylaş")}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Varsayılan olarak modele yalnızca sütun adları ve tipleri gider. Az sayıda kategorisi olan sütunların değerlerini de
-              paylaşırsan model filtreleri doğru yazımla kurar ve &ldquo;net kâr&rdquo; gibi soruları daha iyi yanıtlar.{" "}
-              <span className="text-foreground">Yalnızca aşağıda işaretlediğin değerler gider.</span>
+              {t("Varsayılan olarak modele yalnızca sütun adları ve tipleri gider. Az sayıda kategorisi olan sütunların değerlerini de paylaşırsan model filtreleri doğru yazımla kurar ve “net kâr” gibi soruları daha iyi yanıtlar.")}{" "}
+              <span className="text-foreground">{t("Yalnızca aşağıda işaretlediğin değerler gider.")}</span>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="ml-auto grid size-8 shrink-0 place-items-center rounded-md border bg-card text-muted-foreground hover:text-foreground"
-            aria-label="Pencereyi kapat"
+            aria-label={t("Pencereyi kapat")}
           >
             <X className="size-4" />
           </button>
@@ -117,12 +117,12 @@ export function SampleValuesDialog({
           {!error && previews === null && (
             <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" aria-hidden />
-              Değerler tarayıcında okunuyor…
+              {t("Değerler tarayıcında okunuyor…")}
             </p>
           )}
           {previews?.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              Bu veri setinde paylaşılabilecek az kategorili metin sütunu yok (en fazla {MAX_SHARED_VALUES} farklı değer, kimlik sütunları hariç).
+              {t("Bu veri setinde paylaşılabilecek az kategorili metin sütunu yok (en fazla {n} farklı değer, kimlik sütunları hariç).", { n: MAX_SHARED_VALUES })}
             </p>
           )}
           {previews && previews.length > 0 && (
@@ -140,7 +140,7 @@ export function SampleValuesDialog({
                       <input type="checkbox" checked={checked} onChange={() => toggle(p.key)} className="mt-1 size-4 accent-[var(--outbound)]" />
                       <span className="flex min-w-0 flex-col gap-1.5">
                         <span className="font-mono text-[13px]">
-                          {p.key} <span className="text-muted-foreground">· {p.values.length} değer</span>
+                          {p.key} <span className="text-muted-foreground">· {t("{n} değer", { n: p.values.length })}</span>
                         </span>
                         <span className="flex flex-wrap gap-1">
                           {p.values.map((v) => (
@@ -160,7 +160,7 @@ export function SampleValuesDialog({
 
         <footer className="flex flex-wrap items-center gap-2 border-t px-5 py-3">
           <span className="mr-auto text-xs text-muted-foreground">
-            {selectedCount > 0 ? `Modele ${selectedCount} değer gidecek` : "Hiçbir değer seçilmedi"}
+            {selectedCount > 0 ? t("Modele {n} değer gidecek", { n: selectedCount }) : t("Hiçbir değer seçilmedi")}
           </span>
           {active && (
             <button
@@ -171,7 +171,7 @@ export function SampleValuesDialog({
               }}
               className="rounded-md border bg-card px-3 py-1.5 text-sm hover:bg-muted"
             >
-              Paylaşmayı kapat
+              {t("Paylaşmayı kapat")}
             </button>
           )}
           <button
@@ -180,7 +180,7 @@ export function SampleValuesDialog({
             disabled={!previews || selectedCount === 0}
             className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40"
           >
-            Seçilenleri paylaş
+            {t("Seçilenleri paylaş")}
           </button>
         </footer>
       </div>

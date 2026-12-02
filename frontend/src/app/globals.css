@@ -170,26 +170,3 @@
     transition-duration: 0.01ms !important;
   }
 }
-
-/* Tanıtım sayfası: hikâye sahnesinin ızgara zemini (veri seti ekranındaki kanvas ızgarasıyla aynı dil) */
-.story-stage {
-  background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
-}
-
-/* Tanıtım sayfası hareketleri */
-@keyframes letter-in {
-  from { opacity: 0; transform: translateY(0.35em) scale(0.9); filter: blur(10px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-@keyframes line-draw {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: none; }
-}
-

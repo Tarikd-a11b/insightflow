@@ -28,16 +28,17 @@ const mono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "InsightFlow — Yeni Nesil Veri Analitiği",
-  description: "Verini tarayıcına bırak, doğal dille sor. DuckDB ile yerel OLAP hızında çalışır; dosyan cihazından çıkmaz.",
+  title: "InsightFlow — Ask your data, keep it on your device",
+  description:
+    "Drop your data into the browser and ask in plain language. Runs at local OLAP speed with DuckDB; your file never leaves your device.",
 };
 
-const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(t==="dark")document.documentElement.classList.add("dark")}catch(e){}})()`;
+const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(t==="dark")document.documentElement.classList.add("dark");if(localStorage.getItem("lang")==="tr")document.documentElement.lang="tr"}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
-      lang="tr"
+      lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}

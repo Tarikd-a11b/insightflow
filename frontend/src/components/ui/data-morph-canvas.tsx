@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { getLang } from "@/lib/i18n";
 
 /** Halka ve sütun süslerinin başlıkla çakışmadan sığdığı en dar pencere. */
 const DECOR_MIN_WIDTH = 1100;
@@ -34,7 +35,19 @@ export function DataMorphCanvas({ className }: { className?: string }) {
     window.addEventListener("mousemove", onMouseMove);
 
     // 1. Kayan Veri Satırları (Streaming Data Matrix Rows)
-    const DATA_ROWS = [
+    const en = getLang() === "en";
+    const DATA_ROWS = en
+      ? [
+          "| 0x8921 | ELECTRONICS | REVENUE: $18,450.00 | RETURNS: 1.2% | DUCKDB: 12ms |",
+          "| #4092 | SaaS CHURN: 0.04 | NPS: 78 | PLAN: PRO | REGION: EU_WEST |",
+          "| SELECT category, sum(amount) FROM sales GROUP BY 1 ORDER BY 2 DESC |",
+          "| #1049 | COSMETICS | ORDERS: 1,420 | GROWTH: +28.4% | BUFFER: OK |",
+          "| 0x7F0A | APPAREL | QTY: 890 | DISCOUNT: 15% | NET_PROFIT: $12,800 |",
+          "| VECTORIZED COLUMNAR SCAN: 1.45M ROWS/S | RAM: 4.2 MB | 0.0% NULL |",
+          "| #3381 | AUTOMOTIVE | CAC: $42 | LTV: $1,280 | CONVERSION: 6.8% |",
+          "| #7729 | FINANCE | TXNS: 84.2K | ERRORS: 0.00% | STATUS: VERIFIED |",
+        ]
+      : [
       "| 0x8921 | ELEKTRONİK | CİRO: $18,450.00 | İADE: %1.2 | DUCKDB: 12ms |",
       "| #4092 | SaaS CHURN: 0.04 | NPS: 78 | PLAN: PRO | BÖLGE: TR_IST |",
       "| SELECT kategori, sum(tutar) FROM satis GROUP BY 1 ORDER BY 2 DESC |",
@@ -208,7 +221,7 @@ export function DataMorphCanvas({ className }: { className?: string }) {
         // Bar Chart Başlık Rozeti
         ctx.fillStyle = `rgba(${textColor}, 0.5)`;
         ctx.font = "9px monospace";
-        ctx.fillText("📊 DAĞILIM // BAR", barXStart, barBaseY + 14);
+        ctx.fillText(en ? "📊 DISTRIBUTION // BAR" : "📊 DAĞILIM // BAR", barXStart, barBaseY + 14);
 
         // C) PASTA / HALKA GRAFİĞİ HOLOGRAMI (Pie / Donut Chart - Sağ Üst/Orta Bölge)
         const donutX = Math.min(width - 90, width * 0.88);
@@ -244,7 +257,7 @@ export function DataMorphCanvas({ className }: { className?: string }) {
         // Donut Başlık Rozeti
         ctx.fillStyle = `rgba(${textColor}, 0.5)`;
         ctx.font = "9px monospace";
-        ctx.fillText("🍩 PAY // PIE", donutX - 32, donutY + donutRadius + 16);
+        ctx.fillText(en ? "🍩 SHARE // PIE" : "🍩 PAY // PIE", donutX - 32, donutY + donutRadius + 16);
       }
 
       // D) Uçuşan Veri Parçacıkları ve Bağlantı Çizgileri (Data Stream Connectors)

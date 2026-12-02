@@ -45,7 +45,8 @@ async def answer(
 
         if not output.answerable:
             log.info("yanıtlanamaz soru, tur=%d, %d ms", round_no, elapsed_ms)
-            return Unanswerable(reason=output.reason or "Bu soru mevcut sütunlarla yanıtlanamıyor.")
+            fallback = "This question can't be answered with the available columns." if ctx.language == "en" else "Bu soru mevcut sütunlarla yanıtlanamıyor."
+            return Unanswerable(reason=output.reason or fallback)
 
         try:
             validated = validate_sql(output.sql, ctx.extra_table_names)

@@ -95,7 +95,7 @@ describe("modele giden gövde", () => {
     await requestSql("Aktif müşteri?", { columns, glossary: [entry] });
     await requestSql("Toplam?", { columns, glossary: [] });
     expect(bodies[0].glossary).toEqual([entry]);
-    expect(Object.keys(bodies[1])).toEqual(["question", "columns"]);
+    expect(Object.keys(bodies[1])).toEqual(["question", "columns", "language"]);
     // Aynı terim iki soruda gitse de şeritte bir kez sayılır.
     await requestSql("Aktif müşteri yine?", { columns, glossary: [entry] });
     expect(totals(outboundLog.snapshot()).glossaryTerms).toBe(1);

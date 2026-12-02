@@ -8,8 +8,10 @@ import type { TableProfile } from "@/lib/data/types";
 import { humanize } from "@/lib/chart-spec";
 import { formatCell, formatInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { locale, t } from "@/lib/i18n";
+import { rich } from "@/lib/i18n-rich";
 
-const pct = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 1 });
+const pct = new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 });
 
 // Tarama orijinal veri üzerinde yapılır ve sonucu değişmez; profil nesnesi başına bir kez çalışır.
 const cache = new WeakMap<TableProfile, Promise<HealthReport>>();
@@ -69,7 +71,7 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
     return (
       <p role="status" className="flex items-center gap-2 p-6 text-sm font-mono text-muted-foreground">
         <Loader2 className="size-4 animate-spin text-local" aria-hidden />
-        {humanize(original.table)} tablosu taranıyor…
+        {t("{table} tablosu taranıyor…", { table: humanize(original.table) })}
       </p>
     );
   }
@@ -77,7 +79,7 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
     return (
       <p className="flex items-start gap-2 p-6 text-sm text-muted-foreground">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-        Tarama çalıştırılamadı. Veri seti yine de kullanılabilir.
+        {t("Tarama çalıştırılamadı. Veri seti yine de kullanılabilir.")}
       </p>
     );
   }
@@ -89,18 +91,23 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
   const toggle = (issue: FixableIssue) => onChange(on.has(issue.id) ? applied.filter((f) => f.id !== issue.id) : [...applied, issue]);
 
   return (
-    <section aria-label="Veri sağlığı" className="flex flex-col gap-4">
+    <section aria-label={t("Veri sağlığı")} className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-local/30 bg-card/60 p-4 shadow-xs backdrop-blur-sm">
         <div className="flex flex-col gap-1">
           <p className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-local">
             <HeartPulse className="size-3.5" aria-hidden />
-            Veri Sağlığı &bull; Model Kullanılmadı
+            {t("Veri Sağlığı • Model Kullanılmadı")}
           </p>
           <p className="text-sm text-foreground">
-            <span className="font-semibold">{original.name}</span>: {formatInt(report.rowCount)} satır, {formatInt(original.columns.length)} sütun tarandı
-            {" "}&bull; {formatInt(fixable.length)} düzeltilebilir, {formatInt(info.length)} bilgi
+            {rich("{name}: {rows} satır, {cols} sütun tarandı • {fixable} düzeltilebilir, {info} bilgi", {
+              name: <span className="font-semibold">{original.name}</span>,
+              rows: formatInt(report.rowCount),
+              cols: formatInt(original.columns.length),
+              fixable: formatInt(fixable.length),
+              info: formatInt(info.length),
+            })}
           </p>
-          <p className="font-mono text-[11px] text-muted-foreground">Tarama ve düzeltmeler tarayıcıda yapılır &bull; {formatInt(report.ms)} ms</p>
+          <p className="font-mono text-[11px] text-muted-foreground">{t("Tarama ve düzeltmeler tarayıcıda yapılır • {ms} ms", { ms: formatInt(report.ms) })}</p>
         </div>
         {open.length > 1 && (
           <button
@@ -110,7 +117,7 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
             className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:opacity-90 disabled:opacity-50 cursor-pointer"
           >
             <Wand2 className="size-3.5" aria-hidden />
-            Tümünü düzelt ({formatInt(open.length)})
+            {t("Tümünü düzelt ({n})", { n: formatInt(open.length) })}
           </button>
         )}
       </header>
@@ -120,9 +127,11 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
           <p className="flex items-start gap-2 text-foreground">
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
             <span>
-              <span className="font-semibold">Temiz görünüm etkin</span> ({formatInt(applied.length)} düzeltme
-              {current.rowCount !== original.rowCount && <>, {formatInt(original.rowCount)} → {formatInt(current.rowCount)} satır</>}). Bundan sonraki
-              sorular ve keşifler bu görünümü kullanır; önceki yanıtlar değişmez. Orijinal veri tarayıcıda saklı.
+              <span className="font-semibold">{t("Temiz görünüm etkin")}</span>{" "}
+              {current.rowCount !== original.rowCount
+                ? t("({n} düzeltme, {from} → {to} satır).", { n: formatInt(applied.length), from: formatInt(original.rowCount), to: formatInt(current.rowCount) })
+                : t("({n} düzeltme).", { n: formatInt(applied.length) })}{" "}
+              {t("Bundan sonraki sorular ve keşifler bu görünümü kullanır; önceki yanıtlar değişmez. Orijinal veri tarayıcıda saklı.")}
             </span>
           </p>
           <button
@@ -132,7 +141,7 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
             className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-all hover:border-foreground/30 disabled:opacity-50 cursor-pointer"
           >
             <RotateCcw className="size-3.5" aria-hidden />
-            Orijinale dön
+            {t("Orijinale dön")}
           </button>
         </div>
       )}
@@ -140,15 +149,14 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
       {report.issues.length === 0 && (
         <p className="flex items-start gap-2 rounded-2xl border border-border/70 bg-card/60 p-4 text-sm text-foreground">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
-          Belirgin bir sorun bulunmadı: tekrar eden satır, farklı yazım, boş yerine yazılmış değer, metin olarak saklanmış sayı/tarih, eksik ve
-          aykırı değer kontrol edildi.
+          {t("Belirgin bir sorun bulunmadı: tekrar eden satır, farklı yazım, boş yerine yazılmış değer, metin olarak saklanmış sayı/tarih, eksik ve aykırı değer kontrol edildi.")}
         </p>
       )}
 
       {fixable.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="px-1 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Düzeltilebilir &bull; {formatInt(fixable.length)}
+            {t("Düzeltilebilir • {n}", { n: formatInt(fixable.length) })}
           </h3>
           <ul className="flex flex-col gap-3">
             {fixable.map((issue) => (
@@ -161,7 +169,7 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
       {info.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="px-1 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Bilgi &bull; otomatik düzeltilmez
+            {t("Bilgi • otomatik düzeltilmez")}
           </h3>
           <ul className="flex flex-col divide-y divide-border/50 rounded-2xl border border-border/50 bg-card/30">
             {info.map((issue) => (
@@ -190,16 +198,16 @@ function describe(issue: Issue): { title: string; body: React.ReactNode; action?
   switch (issue.kind) {
     case "duplicates":
       return {
-        title: "Tekrar eden satırlar",
-        body: <>{formatInt(issue.count)} satır başka bir satırın birebir kopyası; toplamları ve sayımları şişirir.</>,
-        action: "Kopyaları at",
+        title: t("Tekrar eden satırlar"),
+        body: t("{n} satır başka bir satırın birebir kopyası; toplamları ve sayımları şişirir.", { n: formatInt(issue.count) }),
+        action: t("Kopyaları at"),
       };
     case "placeholder":
       return {
-        title: `Boş yerine yazılmış değerler — ${humanize(issue.column)}`,
+        title: t("Boş yerine yazılmış değerler — {col}", { col: humanize(issue.column) }),
         body: (
           <>
-            {formatInt(issue.count)} hücrede boş anlamına gelen yazı var; analizde ayrı bir kategori gibi görünürler:{" "}
+            {t("{n} hücrede boş anlamına gelen yazı var; analizde ayrı bir kategori gibi görünürler:", { n: formatInt(issue.count) })}{" "}
             <span className="inline-flex flex-wrap gap-1 align-middle">
               {issue.examples.map((e) => (
                 <Chip key={e.value}>
@@ -209,15 +217,15 @@ function describe(issue: Issue): { title: string; body: React.ReactNode; action?
             </span>
           </>
         ),
-        action: "Eksik değer say",
+        action: t("Eksik değer say"),
       };
     case "spelling": {
       const shown = issue.groups.slice(0, 4);
       return {
-        title: `Aynı değerin farklı yazımları — ${humanize(issue.column)}`,
+        title: t("Aynı değerin farklı yazımları — {col}", { col: humanize(issue.column) }),
         body: (
           <>
-            {formatInt(issue.groups.length)} değer farklı yazılmış (büyük/küçük harf, boşluk); {formatInt(issue.affected)} satır tek yazıma çekilecek.
+            {t("{n} değer farklı yazılmış (büyük/küçük harf, boşluk); {rows} satır tek yazıma çekilecek.", { n: formatInt(issue.groups.length), rows: formatInt(issue.affected) })}
             <ul className="mt-2 flex flex-col gap-1.5">
               {shown.map((g) => (
                 <li key={g.canonical} className="flex flex-wrap items-center gap-1">
@@ -228,29 +236,32 @@ function describe(issue: Issue): { title: string; body: React.ReactNode; action?
                         {quote(v.value)} &times;{formatInt(v.count)}
                       </Chip>
                     ))}
-                  <ArrowRight className="size-3 text-muted-foreground" aria-label="olur" />
+                  <ArrowRight className="size-3 text-muted-foreground" aria-label={t("olur")} />
                   <Chip>{quote(g.canonical)}</Chip>
                 </li>
               ))}
-              {issue.groups.length > shown.length && <li className="text-xs text-muted-foreground">ve {formatInt(issue.groups.length - shown.length)} değer daha</li>}
+              {issue.groups.length > shown.length && <li className="text-xs text-muted-foreground">{t("ve {n} değer daha", { n: formatInt(issue.groups.length - shown.length) })}</li>}
             </ul>
           </>
         ),
-        action: "Tek yazımda birleştir",
+        action: t("Tek yazımda birleştir"),
       };
     }
     case "type": {
-      const what = issue.target === "number" ? "sayı" : "tarih";
       return {
-        title: `Metin olarak saklanmış ${what} — ${humanize(issue.column)}`,
+        title:
+          issue.target === "number"
+            ? t("Metin olarak saklanmış sayı — {col}", { col: humanize(issue.column) })
+            : t("Metin olarak saklanmış tarih — {col}", { col: humanize(issue.column) }),
         body: (
           <>
-            {formatInt(issue.converted)} değer {issue.target === "number" ? "sayıya" : "tarihe"} çevrilebiliyor; bu hâliyle{" "}
-            {issue.target === "number" ? "toplama ve ortalama" : "zaman serisi ve dönem karşılaştırması"} yapılamaz.
-            {issue.target === "number" && issue.style === "tr" && <> Biçim: 1.234,5.</>}
+            {issue.target === "number"
+              ? t("{n} değer sayıya çevrilebiliyor; bu hâliyle toplama ve ortalama yapılamaz.", { n: formatInt(issue.converted) })
+              : t("{n} değer tarihe çevrilebiliyor; bu hâliyle zaman serisi ve dönem karşılaştırması yapılamaz.", { n: formatInt(issue.converted) })}
+            {issue.target === "number" && issue.style === "tr" && <> {t("Biçim: 1.234,5.")}</>}
             {issue.failed > 0 && (
               <span className="mt-1.5 flex flex-wrap items-center gap-1 text-amber-700 dark:text-amber-400">
-                {formatInt(issue.failed)} değer çevrilemiyor ve eksik değer olacak:
+                {t("{n} değer çevrilemiyor ve eksik değer olacak:", { n: formatInt(issue.failed) })}
                 {issue.failedExamples.map((v) => (
                   <Chip key={v}>{quote(v)}</Chip>
                 ))}
@@ -258,32 +269,37 @@ function describe(issue: Issue): { title: string; body: React.ReactNode; action?
             )}
           </>
         ),
-        action: issue.target === "number" ? "Sayıya çevir" : "Tarihe çevir",
+        action: issue.target === "number" ? t("Sayıya çevir") : t("Tarihe çevir"),
       };
     }
     case "missing":
       return {
-        title: `Eksik değerler — ${humanize(issue.column)}`,
+        title: t("Eksik değerler — {col}", { col: humanize(issue.column) }),
         body: (
           <>
-            {formatInt(issue.count)} satırda boş ({pct.format(issue.share)}). Otomatik doldurulmaz: tahminle doldurmak veri uydurmak olur; hesaplamalarda bu
-            satırlar dışarıda kalır.
+            {t("{n} satırda boş ({pct}). Otomatik doldurulmaz: tahminle doldurmak veri uydurmak olur; hesaplamalarda bu satırlar dışarıda kalır.", {
+              n: formatInt(issue.count),
+              pct: pct.format(issue.share),
+            })}
           </>
         ),
       };
     case "outlier":
       return {
-        title: `Aykırı değerler — ${humanize(issue.column)}`,
+        title: t("Aykırı değerler — {col}", { col: humanize(issue.column) }),
         body: (
           <>
-            {formatInt(issue.count)} değer genel aralığın çok dışında (beklenen yaklaşık {formatCell(Math.round(issue.low * 100) / 100)} –{" "}
-            {formatCell(Math.round(issue.high * 100) / 100)}):{" "}
+            {t("{n} değer genel aralığın çok dışında (beklenen yaklaşık {low} – {high}):", {
+              n: formatInt(issue.count),
+              low: formatCell(Math.round(issue.low * 100) / 100),
+              high: formatCell(Math.round(issue.high * 100) / 100),
+            })}{" "}
             <span className="inline-flex flex-wrap gap-1 align-middle">
               {issue.examples.map((v) => (
                 <Chip key={v}>{formatCell(v)}</Chip>
               ))}
             </span>
-            . Hata da olabilir gerçek de; otomatik silinmez, ortalamayı etkileyebileceğini bil.
+            {t(". Hata da olabilir gerçek de; otomatik silinmez, ortalamayı etkileyebileceğini bil.")}
           </>
         ),
       };
@@ -352,9 +368,9 @@ function IssueCard({ issue, applied, busy, onToggle }: { issue: FixableIssue; ap
           )}
         >
           {applied ? <RotateCcw className="size-3.5" aria-hidden /> : <Wand2 className="size-3.5" aria-hidden />}
-          {applied ? "Geri al" : action}
+          {applied ? t("Geri al") : action}
         </button>
-        <span className="font-mono text-[11px] text-muted-foreground">{formatInt(rows)} satır</span>
+        <span className="font-mono text-[11px] text-muted-foreground">{t("{n} satır", { n: formatInt(rows) })}</span>
       </div>
     </li>
   );

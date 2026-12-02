@@ -33,3 +33,6 @@ export interface QueryResult {
   rows: Record<string, unknown>[];
   ms: number;
 }
+
+/** Desteklenmeyen dosya hatasının işareti (görünmez karakter): bu hata kullanıcıya olduğu gibi gösterilir. */
+export const UNSUPPORTED_MARK = "\u2063";

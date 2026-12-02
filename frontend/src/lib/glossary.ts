@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * İş terimleri sözlüğü. Kullanıcı şirketine özgü terimleri tanımlar ("aktif müşteri" → "son 90 günde sipariş veren");
  * tanımlar modele şemanın yanında gider ve model soruyu yorumlarken genel varsayımı yerine bunları uygular.
@@ -30,13 +31,13 @@ export function validateEntry(
 ): { ok: true; entry: GlossaryEntry } | { ok: false; error: string } {
   const term = clean(entry.term);
   const definition = clean(entry.definition);
-  if (term.length < TERM_MIN || term.length > TERM_MAX) return { ok: false, error: `Terim ${TERM_MIN}–${TERM_MAX} karakter olmalı.` };
+  if (term.length < TERM_MIN || term.length > TERM_MAX) return { ok: false, error: t("Terim {min}–{max} karakter olmalı.", { min: TERM_MIN, max: TERM_MAX }) };
   if (definition.length < DEFINITION_MIN || definition.length > DEFINITION_MAX) {
-    return { ok: false, error: `Tanım ${DEFINITION_MIN}–${DEFINITION_MAX} karakter olmalı.` };
+    return { ok: false, error: t("Tanım {min}–{max} karakter olmalı.", { min: DEFINITION_MIN, max: DEFINITION_MAX }) };
   }
   const others = existing.filter((e) => editingTerm === undefined || key(e.term) !== key(editingTerm));
-  if (others.some((e) => key(e.term) === key(term))) return { ok: false, error: "Bu terim sözlükte zaten var." };
-  if (others.length >= MAX_GLOSSARY) return { ok: false, error: `Sözlükte en fazla ${MAX_GLOSSARY} terim olabilir.` };
+  if (others.some((e) => key(e.term) === key(term))) return { ok: false, error: t("Bu terim sözlükte zaten var.") };
+  if (others.length >= MAX_GLOSSARY) return { ok: false, error: t("Sözlükte en fazla {n} terim olabilir.", { n: MAX_GLOSSARY }) };
   return { ok: true, entry: { term, definition } };
 }
 

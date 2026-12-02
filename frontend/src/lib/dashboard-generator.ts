@@ -4,6 +4,7 @@ import type { DataEngine } from "./data/engine";
 import { PRIMARY_TABLE } from "./data/tables";
 import type { DatasetProfile, QueryResult, TableProfile } from "./data/types";
 import { pinStore, type Pin } from "./pins";
+import { t } from "@/lib/i18n";
 
 interface DashboardCard {
   question: string;
@@ -41,28 +42,28 @@ export async function generateAutoDashboard(
   if (primaryMetric) {
     const m = primaryMetric.name;
     queries.push({
-      question: "Genel özet",
-      explanation: `${totalLabel(m, true)}, ortalama ${m} ve kayıt sayısı.`,
-      sql: `SELECT ROUND(SUM(${q(m)}), 2) AS ${q(totalLabel(m, true))}, ROUND(AVG(${q(m)}), 2) AS ${q(`Ortalama ${m}`)}, COUNT(*) AS "Kayıt sayısı" FROM ${T}`,
+      question: t("Genel özet"),
+      explanation: t("{total}, ortalama {m} ve kayıt sayısı.", { total: totalLabel(m, true), m }),
+      sql: `SELECT ROUND(SUM(${q(m)}), 2) AS ${q(totalLabel(m, true))}, ROUND(AVG(${q(m)}), 2) AS ${q(t("Ortalama {m}", { m }))}, COUNT(*) AS ${q(t("Kayıt sayısı"))} FROM ${T}`,
       chart: "kpi",
     });
   } else {
     queries.push({
-      question: "Genel özet",
-      explanation: "Tablodaki kayıt sayısı.",
-      sql: `SELECT COUNT(*) AS "Kayıt sayısı" FROM ${T}`,
+      question: t("Genel özet"),
+      explanation: t("Tablodaki kayıt sayısı."),
+      sql: `SELECT COUNT(*) AS ${q(t("Kayıt sayısı"))} FROM ${T}`,
       chart: "kpi",
     });
   }
 
   // 2. Aylık trend: günlük seri gürültülüdür, ay ölçeği eğilimi okunur kılar.
   if (primaryTime && primaryMetric) {
-    const t = primaryTime.name;
+    const timeCol = primaryTime.name;
     const m = primaryMetric.name;
     queries.push({
-      question: `Aylara göre ${totalLabel(m)}`,
-      explanation: `${t} sütununa göre her ayın ${totalLabel(m)} değeri.`,
-      sql: `SELECT CAST(date_trunc('month', ${q(t)}) AS DATE) AS ay, ROUND(SUM(${q(m)}), 2) AS ${q(totalLabel(m, true))} FROM ${T} WHERE ${q(t)} IS NOT NULL GROUP BY 1 ORDER BY 1`,
+      question: t("Aylara göre {total}", { total: totalLabel(m) }),
+      explanation: t("{time} sütununa göre her ayın {total} değeri.", { time: timeCol, total: totalLabel(m) }),
+      sql: `SELECT CAST(date_trunc('month', ${q(timeCol)}) AS DATE) AS ${q(t("ay"))}, ROUND(SUM(${q(m)}), 2) AS ${q(totalLabel(m, true))} FROM ${T} WHERE ${q(timeCol)} IS NOT NULL GROUP BY 1 ORDER BY 1`,
       chart: "line",
     });
   }
@@ -74,15 +75,15 @@ export async function generateAutoDashboard(
     queries.push(
       primaryMetric
         ? {
-            question: `${name} bazında ${totalLabel(primaryMetric.name)}`,
-            explanation: `${name} değerlerine göre ${totalLabel(primaryMetric.name)}, en büyük 8 değer.`,
+            question: t("{dim} bazında {total}", { dim: name, total: totalLabel(primaryMetric.name) }),
+            explanation: t("{dim} değerlerine göre {total}, en büyük 8 değer.", { dim: name, total: totalLabel(primaryMetric.name) }),
             sql: `SELECT ${q(name)}, ROUND(SUM(${q(primaryMetric.name)}), 2) AS ${q(totalLabel(primaryMetric.name, true))} FROM ${T} WHERE ${q(name)} IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 8`,
             chart: "bar",
           }
         : {
-            question: `${name} bazında kayıt sayısı`,
-            explanation: `${name} değerlerine göre kayıt sayısı, en büyük 8 değer.`,
-            sql: `SELECT ${q(name)}, COUNT(*) AS "Kayıt sayısı" FROM ${T} WHERE ${q(name)} IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 8`,
+            question: t("{dim} bazında kayıt sayısı", { dim: name }),
+            explanation: t("{dim} değerlerine göre kayıt sayısı, en büyük 8 değer.", { dim: name }),
+            sql: `SELECT ${q(name)}, COUNT(*) AS ${q(t("Kayıt sayısı"))} FROM ${T} WHERE ${q(name)} IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 8`,
             chart: "bar",
           },
     );
@@ -132,5 +133,5 @@ export function pickMetric<T extends { name: string }>(numerics: T[]): T | null 
 /** "toplam_tutar" gibi zaten toplam bildiren adlara ikinci kez "toplam" eklenmez. */
 function totalLabel(metric: string, capital = false): string {
   if (/^toplam/i.test(metric)) return metric;
-  return `${capital ? "Toplam" : "toplam"} ${metric}`;
+  return capital ? t("Toplam {m}", { m: metric }) : t("toplam {m}", { m: metric });
 }

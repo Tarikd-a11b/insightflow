@@ -1,6 +1,7 @@
 import { Cpu, HardDrive } from "lucide-react";
 import type { OutboundTotals } from "@/lib/outbound-log";
 import { formatInt } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /**
  * Uygulamanın imzası: cihaz sınırının iki yakası. Solda tarayıcıda kalan veri, sağda yapay zekâya
@@ -15,11 +16,16 @@ export function PrivacyLedger({
   sent: OutboundTotals;
   onOpen: () => void;
 }) {
-  const local = rowCount === null ? "veri yok" : `${formatInt(rowCount)} satır`;
+  const local = rowCount === null ? t("veri yok") : t("{n} satır", { n: formatInt(rowCount) });
   const outbound =
     sent.requests === 0
-      ? "hiçbir şey"
-      : `${sent.columns} sütun adı${sent.sampleValues > 0 ? ` + ${sent.sampleValues} örnek değer` : ""}${sent.glossaryTerms > 0 ? ` + ${sent.glossaryTerms} tanım` : ""}${sent.summaryRows > 0 ? ` + ${sent.summaryRows} özet satırı` : ""}`;
+      ? t("hiçbir şey")
+      : [
+          t("{n} sütun adı", { n: sent.columns }),
+          ...(sent.sampleValues > 0 ? [t("{n} örnek değer", { n: sent.sampleValues })] : []),
+          ...(sent.glossaryTerms > 0 ? [t("{n} tanım", { n: sent.glossaryTerms })] : []),
+          ...(sent.summaryRows > 0 ? [t("{n} özet satırı", { n: sent.summaryRows })] : []),
+        ].join(" + ");
 
   return (
     <button
@@ -27,11 +33,11 @@ export function PrivacyLedger({
       onClick={onOpen}
       data-ledger
       className="flex items-stretch overflow-hidden rounded-md border bg-card text-left text-xs transition-colors hover:border-foreground/30"
-      aria-label={`Veri sınırı: cihazında ${local}, modele giden ${outbound}. Gönderilenleri göster.`}
+      aria-label={t("Veri sınırı: cihazında {local}, modele giden {outbound}. Gönderilenleri göster.", { local, outbound })}
     >
       <span className="flex items-center gap-2 px-3 py-1.5">
         <HardDrive className="size-3.5 text-local" aria-hidden />
-        <span className="hidden text-muted-foreground sm:inline">Cihazında</span>
+        <span className="hidden text-muted-foreground sm:inline">{t("Cihazında")}</span>
         <span className="font-mono font-medium whitespace-nowrap text-local">{local}</span>
       </span>
       <span className="relative w-px bg-border" aria-hidden>
@@ -39,7 +45,7 @@ export function PrivacyLedger({
       </span>
       <span className="flex items-center gap-2 px-3 py-1.5">
         <Cpu className="size-3.5 text-outbound" aria-hidden />
-        <span className="hidden text-muted-foreground sm:inline">Modele giden</span>
+        <span className="hidden text-muted-foreground sm:inline">{t("Modele giden")}</span>
         <span className="font-mono font-medium whitespace-nowrap text-outbound">{outbound}</span>
       </span>
     </button>

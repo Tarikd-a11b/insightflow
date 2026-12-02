@@ -14,6 +14,8 @@ import { describeResult } from "@/lib/answer-text";
 import { whyTarget } from "@/lib/why";
 import { ResultView } from "./result-view";
 import { WhyPanel, type WhyContext } from "./why-panel";
+import { t } from "@/lib/i18n";
+import { rich } from "@/lib/i18n-rich";
 
 /** Soru adımları: sunucu uyanırken kuyrukta bekleme + onarım döngüsünün adımları. */
 export type TurnStep = AskStep | { kind: "waiting" };
@@ -32,14 +34,14 @@ export interface Turn {
 type Answer = Extract<AskOutcome, { kind: "answer" }>;
 
 const STEP_TEXT: Record<TurnStep["kind"], string> = {
-  waiting: "Yanıt motoru uyanıyor; hazır olunca soru gönderilecek…",
-  writing: "Soru SQL sorgusuna çevriliyor…",
-  running: "Sorgu tarayıcındaki veritabanında çalışıyor…",
-  repairing: "Sorgu veriyle uyuşmadı, düzeltiliyor…",
+  waiting: t("Yanıt motoru uyanıyor; hazır olunca soru gönderilecek…"),
+  writing: t("Soru SQL sorgusuna çevriliyor…"),
+  running: t("Sorgu tarayıcındaki veritabanında çalışıyor…"),
+  repairing: t("Sorgu veriyle uyuşmadı, düzeltiliyor…"),
 };
 
 function stepText(step: TurnStep): string {
-  return step.kind === "repairing" ? `Self-Healing: Hata otomatik onarılıyor (${step.attempt}/3)…` : STEP_TEXT[step.kind];
+  return step.kind === "repairing" ? t("Self-Healing: Hata otomatik onarılıyor ({n}/3)…", { n: step.attempt }) : STEP_TEXT[step.kind];
 }
 
 export function AnswerCard({
@@ -75,13 +77,13 @@ export function AnswerCard({
       {parentQuestion && (
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground font-mono">
           <CornerDownRight className="size-3.5 shrink-0 text-outbound" aria-hidden />
-          <span className="truncate">&ldquo;{parentQuestion}&rdquo; sorgusunun devamı</span>
+          <span className="truncate">{t("“{q}” sorgusunun devamı", { q: parentQuestion })}</span>
         </p>
       )}
       {turn.origin === "explore" && (
         <p className="inline-flex items-center gap-1.5 text-xs text-local font-mono">
           <Compass className="size-3.5" aria-hidden />
-          Otomatik EDA Keşif Analizi &bull; Model Kullanılmadı
+          {t("Otomatik EDA Keşif Analizi • Model Kullanılmadı")}
         </p>
       )}
       <h3 className="font-heading text-lg leading-snug font-semibold text-foreground">{turn.question}</h3>
@@ -97,7 +99,7 @@ export function AnswerCard({
             onClick={onStop}
             className="rounded-md border bg-card px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground"
           >
-            Durdur
+            {t("Durdur")}
           </button>
         </div>
       )}
@@ -188,19 +190,19 @@ function AnswerBody({
       )}
       {answerText ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          <span className="font-medium">Nasıl hesaplandı:</span> {answer.explanation}
+          <span className="font-medium">{t("Nasıl hesaplandı:")}</span> {answer.explanation}
         </p>
       ) : (
         <p className="text-sm leading-relaxed text-foreground/90">{answer.explanation}</p>
       )}
 
       {empty ? (
-        <p className="text-sm text-muted-foreground">Sorgu çalıştı ama koşula uyan kayıt yok. Filtreyi genişletmeyi deneyin.</p>
+        <p className="text-sm text-muted-foreground">{t("Sorgu çalıştı ama koşula uyan kayıt yok. Filtreyi genişletmeyi deneyin.")}</p>
       ) : (
         <>
           {/* Akıllı Grafik & Görünüm Değiştirici (Dynamic Chart Switcher with Heuristics) */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div role="tablist" aria-label="Görselleştirme Seçimi" className="flex flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-panel/80 p-1 text-xs shadow-inner backdrop-blur-sm">
+            <div role="tablist" aria-label={t("Görselleştirme Seçimi")} className="flex flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-panel/80 p-1 text-xs shadow-inner backdrop-blur-sm">
               {chartOptions.map((opt) => {
                 const Icon = CHART_ICONS[opt.kind] ?? BarChart3;
                 const isSelected = selectedChart === opt.kind;
@@ -212,7 +214,7 @@ function AnswerBody({
                     aria-selected={isSelected}
                     disabled={!opt.available}
                     onClick={() => opt.available && setSelectedChart(opt.kind)}
-                    title={opt.available ? `${opt.label} Grafiğine Geç` : `${opt.label}: ${opt.reason}`}
+                    title={opt.available ? t("{chart} Grafiğine Geç", { chart: opt.label }) : `${opt.label}: ${opt.reason}`}
                     className={cn(
                       "group relative flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all select-none",
                       isSelected
@@ -240,7 +242,7 @@ function AnswerBody({
                 className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-muted-foreground transition-all hover:border-outbound/60 hover:text-foreground hover:shadow-xs cursor-pointer"
               >
                 <CornerDownRight className="size-3.5 text-outbound" aria-hidden />
-                Takip sorusu
+                {t("Takip sorusu")}
               </button>
               {target && (
                 <button
@@ -251,10 +253,10 @@ function AnswerBody({
                     "flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-all cursor-pointer",
                     whyOpen ? "border-local/60 bg-secondary font-medium text-foreground" : "border-border/70 bg-card text-muted-foreground hover:border-local/60 hover:text-foreground hover:shadow-xs",
                   )}
-                  title="İki dönem arasındaki değişimi kategorilere böl (tarayıcıda, model kullanmadan)"
+                  title={t("İki dönem arasındaki değişimi kategorilere böl (tarayıcıda, model kullanmadan)")}
                 >
                   <Microscope className="size-3.5 text-local" aria-hidden />
-                  Neden değişti?
+                  {t("Neden değişti?")}
                 </button>
               )}
               <DownloadMenu
@@ -277,26 +279,27 @@ function AnswerBody({
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-panel/50 px-3 py-1.5 font-mono text-[11px] text-muted-foreground backdrop-blur-sm">
         <span className="flex items-center gap-1 text-local font-semibold">
           <Database className="size-3" />
-          Hesaplama: {formatInt(answer.result.ms)} ms
+          {t("Hesaplama: {n} ms", { n: formatInt(answer.result.ms) })}
         </span>
         <span className="text-border">&bull;</span>
         <span className="flex items-center gap-1 text-foreground">
           <Table2 className="size-3 text-muted-foreground" />
-          {formatInt(answer.result.rows.length)} satır {answer.limited && answer.result.rows.length >= 1000 ? " (ilk 1.000)" : ""}
+          {t("{n} satır", { n: formatInt(answer.result.rows.length) })}
+          {answer.limited && answer.result.rows.length >= 1000 ? ` ${t("(ilk {n})", { n: formatInt(1000) })}` : ""}
         </span>
         <span className="text-border">&bull;</span>
-        <span>Toplam: {formatInt(answer.totalMs)} ms</span>
+        <span>{t("Toplam: {n} ms", { n: formatInt(answer.totalMs) })}</span>
         <span className="text-border">&bull;</span>
         <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
           <ShieldCheck className="size-3" />
-          Güvenlik denetiminden geçti
+          {t("Güvenlik denetiminden geçti")}
         </span>
         {answer.repairs > 0 && (
           <>
             <span className="text-border">&bull;</span>
             <span className="flex items-center gap-1 text-outbound font-medium">
               <Wrench className="size-3" aria-hidden />
-              {answer.repairs} Self-Healing Onarım
+              {t("{n} Self-Healing Onarım", { n: answer.repairs })}
             </span>
           </>
         )}
@@ -363,9 +366,9 @@ function PinButton({
         )}
       >
         {pinId ? <PinOff className="size-3.5" aria-hidden /> : <Pin className="size-3.5" aria-hidden />}
-        {pinId ? "Panodan kaldır" : "Panoya sabitle"}
+        {pinId ? t("Panodan kaldır") : t("Panoya sabitle")}
       </button>
-      {failed && <span className="text-xs text-destructive">Pano bu tarayıcıda kaydedilemedi.</span>}
+      {failed && <span className="text-xs text-destructive">{t("Pano bu tarayıcıda kaydedilemedi.")}</span>}
     </>
   );
 }
@@ -432,26 +435,26 @@ function DownloadMenu({
     setError(null);
     try {
       if (kind === "csv") {
-        downloadCsv(result, `insightflow-${slugOf(question, "veri")}.csv`);
+        downloadCsv(result, `insightflow-${slugOf(question, t("veri"))}.csv`);
         return;
       }
       setBusy(kind);
       if (kind === "pdf") {
         await downloadSingleReport(reportItem);
       } else if (chartRef?.current) {
-        await downloadChartAsPng(chartRef.current, `insightflow-${slugOf(question, "grafik")}.png`);
+        await downloadChartAsPng(chartRef.current, `insightflow-${slugOf(question, t("grafik"))}.png`);
       }
     } catch {
-      setError(kind === "pdf" ? "PDF oluşturulamadı." : "Grafik resmi oluşturulamadı.");
+      setError(kind === "pdf" ? t("PDF oluşturulamadı.") : t("Grafik resmi oluşturulamadı."));
     } finally {
       setBusy(null);
     }
   }
 
   const items: { kind: "pdf" | "csv" | "png"; label: string; hint: string; icon: typeof FileDown }[] = [
-    { kind: "pdf", label: "PDF rapor", hint: "grafik, cevap ve SQL", icon: FileDown },
-    { kind: "csv", label: "CSV tablo", hint: "Excel'de açılır", icon: FileSpreadsheet },
-    ...(chartRef ? [{ kind: "png" as const, label: "PNG grafik", hint: "yüksek çözünürlük", icon: ImageIcon }] : []),
+    { kind: "pdf", label: t("PDF rapor"), hint: t("grafik, cevap ve SQL"), icon: FileDown },
+    { kind: "csv", label: t("CSV tablo"), hint: t("Excel'de açılır"), icon: FileSpreadsheet },
+    ...(chartRef ? [{ kind: "png" as const, label: t("PNG grafik"), hint: t("yüksek çözünürlük"), icon: ImageIcon }] : []),
   ];
 
   return (
@@ -467,14 +470,14 @@ function DownloadMenu({
         className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-muted-foreground transition-all hover:text-foreground hover:shadow-xs disabled:opacity-60 cursor-pointer"
       >
         {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
-        {busy === "pdf" ? "PDF hazırlanıyor…" : busy === "png" ? "Resim hazırlanıyor…" : "İndir"}
+        {busy === "pdf" ? t("PDF hazırlanıyor…") : busy === "png" ? t("Resim hazırlanıyor…") : t("İndir")}
         <ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
         <div
           id={menuId}
           role="menu"
-          aria-label="İndirme biçimi"
+          aria-label={t("İndirme biçimi")}
           className="absolute left-0 top-full z-30 mt-1 flex w-52 sm:left-auto sm:right-0 flex-col gap-0.5 rounded-xl border border-border/80 bg-popover p-1 shadow-lg"
         >
           {items.map((it) => (
@@ -525,7 +528,7 @@ function ExecutiveSummary({
   const payload = useMemo(() => summaryPayload(answer.result), [answer]);
 
   if (!payload.ok) {
-    return <p className="text-xs text-muted-foreground">Yönetici özeti: {payload.reason}</p>;
+    return <p className="text-xs text-muted-foreground">{t("Yönetici özeti: {reason}", { reason: payload.reason })}</p>;
   }
 
   async function send() {
@@ -536,7 +539,7 @@ function ExecutiveSummary({
       setState({ status: "done", text, rows: payload.rows.length });
       onDone(text);
     } catch (err) {
-      setState({ status: "error", message: err instanceof ApiError ? err.message : "Özet oluşturulamadı." });
+      setState({ status: "error", message: err instanceof ApiError ? err.message : t("Özet oluşturulamadı.") });
     }
   }
 
@@ -548,7 +551,7 @@ function ExecutiveSummary({
         className="flex items-center gap-1.5 self-start rounded-xl border border-outbound/30 bg-outbound-soft/50 px-3 py-1.5 text-xs font-medium text-outbound transition-all hover:border-outbound hover:bg-outbound-soft hover:shadow-xs cursor-pointer"
       >
         <Sparkles className="size-3.5 text-outbound" aria-hidden />
-        Yönetici Özeti Çıkar
+        {t("Yönetici Özeti Çıkar")}
       </button>
     );
   }
@@ -557,8 +560,10 @@ function ExecutiveSummary({
     return (
       <div className="flex flex-col gap-3 rounded-xl border border-outbound/40 bg-outbound-soft/60 p-3 text-xs">
         <p>
-          Özet için bu sonucun <b>{payload.rows.length} satırı</b> ({payload.columns.join(", ")}) yapay zekâya gönderilecek.
-          Dosyandaki ham kayıtlar gönderilmez; yalnızca yukarıdaki toplu tablo gider.
+          {rich("Özet için bu sonucun {rows} ({cols}) yapay zekâya gönderilecek. Dosyandaki ham kayıtlar gönderilmez; yalnızca yukarıdaki toplu tablo gider.", {
+            rows: <b>{t("{n} satırı", { n: payload.rows.length })}</b>,
+            cols: payload.columns.join(", "),
+          })}
         </p>
         <div className="flex gap-2">
           <button
@@ -566,14 +571,14 @@ function ExecutiveSummary({
             onClick={() => void send()}
             className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90 cursor-pointer"
           >
-            Gönder ve Özetle
+            {t("Gönder ve Özetle")}
           </button>
           <button
             type="button"
             onClick={() => setState({ status: "idle" })}
             className="rounded-lg border bg-card px-3 py-1.5 text-xs hover:bg-muted cursor-pointer"
           >
-            Vazgeç
+            {t("Vazgeç")}
           </button>
         </div>
       </div>
@@ -584,7 +589,7 @@ function ExecutiveSummary({
     return (
       <p role="status" className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
         <Loader2 className="size-3.5 animate-spin text-outbound" aria-hidden />
-        Yönetici özeti yazılıyor…
+        {t("Yönetici özeti yazılıyor…")}
       </p>
     );
   }
@@ -599,7 +604,7 @@ function ExecutiveSummary({
           onClick={() => setState({ status: "confirm" })}
           className="rounded-md border bg-card px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
         >
-          Tekrar dene
+          {t("Tekrar dene")}
         </button>
       </div>
     );
@@ -610,9 +615,9 @@ function ExecutiveSummary({
       <figcaption className="text-[11px] font-mono text-outbound font-semibold flex items-center justify-between border-b border-outbound/20 pb-2">
         <span className="flex items-center gap-1.5">
           <Sparkles className="size-3.5 text-outbound" />
-          YÖNETİCİ İÇGÖRÜSÜ &bull; Modele {state.rows} satırlık toplu sonuç iletildi
+          {t("YÖNETİCİ İÇGÖRÜSÜ • Modele {n} satırlık toplu sonuç iletildi", { n: state.rows })}
         </span>
-        <span className="text-[10px] font-normal uppercase tracking-wider text-muted-foreground">Yönetici özeti</span>
+        <span className="text-[10px] font-normal uppercase tracking-wider text-muted-foreground">{t("Yönetici özeti")}</span>
       </figcaption>
       <blockquote className="pt-1">
         <FormattedExecutiveText text={state.text} />
@@ -629,7 +634,7 @@ function FormattedExecutiveText({ text }: { text: string }) {
       {lines.map((line, idx) => {
         const isBullet = /^[•\-*]\s+/.test(line.trim());
         const cleanLine = line.trim().replace(/^[•\-*]\s+/, "");
-        const tokens = cleanLine.split(/(\b(?:artış|büyüme|yükseliş|rekor|zirve|düşüş|azalış|daralma|gerileme|kayıp|risk)\b|[-+]?%?\d+(?:[.,]\d+)?%?)/gi);
+        const tokens = cleanLine.split(/(\b(?:artış|büyüme|yükseliş|rekor|zirve|düşüş|azalış|daralma|gerileme|kayıp|risk|increase|increased|growth|grew|rise|rose|record|peak|decrease|decreased|decline|declined|drop|dropped|fell|loss)\b|[-+]?%?\d+(?:[.,]\d+)?%?)/gi);
 
         return (
           <p key={idx} className={cn("flex items-start gap-2", isBullet && "pl-1.5")}>
@@ -637,8 +642,8 @@ function FormattedExecutiveText({ text }: { text: string }) {
             <span className="flex-1">
               {tokens.map((token, tIdx) => {
                 const lower = token.toLowerCase();
-                const isGrowth = /^(artış|büyüme|yükseliş|rekor|zirve)$/.test(lower) || /^\+|^%\+/.test(token);
-                const isDecline = /^(düşüş|azalış|daralma|gerileme|kayıp|risk)$/.test(lower) || /^-\d|^%-\d/.test(token);
+                const isGrowth = /^(artış|büyüme|yükseliş|rekor|zirve|increase|increased|growth|grew|rise|rose|record|peak)$/.test(lower) || /^\+|^%\+/.test(token);
+                const isDecline = /^(düşüş|azalış|daralma|gerileme|kayıp|risk|decrease|decreased|decline|declined|drop|dropped|fell|loss)$/.test(lower) || /^-\d|^%-\d/.test(token);
 
                 if (isGrowth) {
                   return (
@@ -687,9 +692,9 @@ function SqlPeek({ sql }: { sql: string }) {
         <span className="flex items-center gap-1.5">
           <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
           <Terminal className="size-3 text-outbound" />
-          <span>Çalıştırılan SQL sorgusu</span>
+          <span>{t("Çalıştırılan SQL sorgusu")}</span>
         </span>
-        <span className="text-[10px] text-muted-foreground/70 uppercase">denetlendi</span>
+        <span className="text-[10px] text-muted-foreground/70 uppercase">{t("denetlendi")}</span>
       </summary>
       <div className="relative border-t border-border/60 bg-card/40 p-3">
         <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground/90">{sql}</pre>
@@ -703,7 +708,7 @@ function SqlPeek({ sql }: { sql: string }) {
           className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-md border border-border/80 bg-card/90 px-2 py-1 text-[11px] font-mono text-muted-foreground hover:text-foreground backdrop-blur-md cursor-pointer"
         >
           {copied ? <Check className="size-3 text-local" aria-hidden /> : <Copy className="size-3" aria-hidden />}
-          {copied ? "Kopyalandı" : "Kopyala"}
+          {copied ? t("Kopyalandı") : t("Kopyala")}
         </button>
       </div>
     </details>

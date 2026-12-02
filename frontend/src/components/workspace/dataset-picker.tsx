@@ -7,6 +7,8 @@ import type { EngineProgress } from "@/lib/data/engine";
 import { DEMO_DATASETS, fetchDemoFiles, type DemoDataset } from "@/lib/demo";
 import type { FileEntry } from "./use-dataset";
 import { cn } from "@/lib/utils";
+import { locale, t } from "@/lib/i18n";
+import { rich } from "@/lib/i18n-rich";
 
 interface Props {
   onFiles: (entries: FileEntry[]) => void;
@@ -18,7 +20,7 @@ interface Props {
   onOpenBoard: () => void;
 }
 
-const formatMb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString("tr-TR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
+const formatMb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 
 export function DatasetPicker({ onFiles, loadingName, download, error, pinCount, onOpenBoard }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -52,17 +54,17 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
         <div className="flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-border/80 bg-card/80 px-4 py-1.5 text-[11px] font-mono text-muted-foreground backdrop-blur-2xl shadow-sm animate-in fade-in duration-500">
           <span className="flex items-center gap-1.5 text-local font-semibold">
             <span className="size-2 rounded-full bg-local animate-pulse" />
-            Tarayıcıda çalışan veritabanı
+            {t("Tarayıcıda çalışan veritabanı")}
           </span>
           <span className="text-border">&bull;</span>
           <span className="flex items-center gap-1 text-foreground">
             <Zap className="size-3 text-amber-500" />
-            Milisaniyelik sorgular
+            {t("Milisaniyelik sorgular")}
           </span>
           <span className="text-border">&bull;</span>
           <span className="flex items-center gap-1 text-outbound font-medium">
             <ShieldCheck className="size-3" />
-            Veri cihazdan çıkmaz
+            {t("Veri cihazdan çıkmaz")}
           </span>
           <span className="text-border hidden sm:inline">&bull;</span>
           <span className="hidden sm:inline font-mono text-muted-foreground">CSV &bull; Excel &bull; Parquet</span>
@@ -71,14 +73,16 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
         {/* Ana Başlık & Tipografi */}
         <div className="flex flex-col items-center text-center gap-3.5 max-w-3xl animate-in fade-in slide-in-from-bottom-2 duration-700">
           <h1 className="font-heading text-4xl leading-[1.08] font-bold tracking-tight text-balance sm:text-6xl bg-gradient-to-b from-foreground via-foreground to-foreground/75 bg-clip-text text-transparent">
-            Verinle doğrudan konuş.
+            {t("Verinle doğrudan konuş.")}
             <br />
-            <span className="text-muted-foreground font-normal text-3xl sm:text-5xl">Saniyeler içinde, tam gizlilikle.</span>
+            <span className="text-muted-foreground font-normal text-3xl sm:text-5xl">{t("Saniyeler içinde, tam gizlilikle.")}</span>
           </h1>
           
           <p className="max-w-2xl text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Sorunu Türkçe yaz, cevabı tarayıcındaki veritabanı hesaplasın.
-            Veri satırların hiçbir sunucuya gitmez; yapay zekâya yalnızca <span className="text-xs px-1.5 py-0.5 rounded bg-outbound-soft text-outbound font-semibold">sütun adları ve tipleri</span> iletilir.
+            {t("Sorunu Türkçe yaz, cevabı tarayıcındaki veritabanı hesaplasın.")}{" "}
+            {rich("Veri satırların hiçbir sunucuya gitmez; yapay zekâya yalnızca {schema} iletilir.", {
+              schema: <span className="text-xs px-1.5 py-0.5 rounded bg-outbound-soft text-outbound font-semibold">{t("sütun adları ve tipleri")}</span>,
+            })}
           </p>
         </div>
 
@@ -118,12 +122,12 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
               {download && (download.total === null || download.loaded < download.total) ? (
                 <>
                   <p className="font-heading text-lg font-semibold text-foreground" role="status">
-                    Analiz motoru indiriliyor…
+                    {t("Analiz motoru indiriliyor…")}
                   </p>
                   {download.total !== null && (
                     <div
                       role="progressbar"
-                      aria-label="Analiz motoru indirme ilerlemesi"
+                      aria-label={t("Analiz motoru indirme ilerlemesi")}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={Math.round((download.loaded / download.total) * 100)}
@@ -134,15 +138,15 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
                   )}
                   <p className="text-xs font-mono text-muted-foreground">
                     {formatMb(download.loaded)}
-                    {download.total !== null && ` / ${formatMb(download.total)}`} · yalnızca ilk açılışta, sonra tarayıcı önbelleğinden gelir
+                    {download.total !== null && ` / ${formatMb(download.total)}`} · {t("yalnızca ilk açılışta, sonra tarayıcı önbelleğinden gelir")}
                   </p>
                 </>
               ) : (
                 <>
                   <p className="font-heading text-lg font-semibold text-foreground" role="status">
-                    {loadingName} DuckDB belleğine alınıyor…
+                    {t("{name} DuckDB belleğine alınıyor…", { name: loadingName ?? "" })}
                   </p>
-                  <p className="text-xs font-mono text-muted-foreground">Columnar schema analizi &amp; profil çıkarımı yapılıyor.</p>
+                  <p className="text-xs font-mono text-muted-foreground">{t("Columnar schema analizi & profil çıkarımı yapılıyor.")}</p>
                 </>
               )}
             </div>
@@ -154,14 +158,14 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
 
               <div className="flex flex-col gap-1.5">
                 <p className="font-heading text-base sm:text-lg font-semibold text-foreground">
-                  Veri dosyanızı buraya bırakın veya seçin
+                  {t("Veri dosyanızı buraya bırakın veya seçin")}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-1 font-mono text-xs text-muted-foreground">
                   <span className="px-2 py-0.5 rounded-md border border-border/70 bg-panel/80 font-medium">.CSV</span>
                   <span className="px-2 py-0.5 rounded-md border border-border/70 bg-panel/80 font-medium">.PARQUET</span>
                   <span className="px-2 py-0.5 rounded-md border border-border/70 bg-panel/80 font-medium">.XLSX</span>
                   <span className="px-2 py-0.5 rounded-md border border-border/70 bg-panel/80 font-medium">.TSV</span>
-                  <span className="text-muted-foreground">&bull; Birden çok tabloyu otomatik birleştirir</span>
+                  <span className="text-muted-foreground">{t("• Birden çok tabloyu otomatik birleştirir")}</span>
                 </div>
               </div>
 
@@ -171,7 +175,7 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
                 className="mt-2 inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg transition-all hover:scale-105 hover:opacity-95 active:scale-95 cursor-pointer"
               >
                 <FileSpreadsheet className="size-4" />
-                Dosya Yükle
+                {t("Dosya Yükle")}
               </button>
             </>
           )}
@@ -202,7 +206,7 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
           <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
             <h2 id="demo-heading" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase flex items-center gap-2 font-mono">
               <Database className="size-3.5 text-outbound" />
-              Hazır Örnek Analitik Veri Kartuşları
+              {t("Hazır Örnek Analitik Veri Kartuşları")}
             </h2>
             <span className="text-xs font-mono text-muted-foreground hidden sm:inline">DuckDB In-Memory Preloaded</span>
           </div>
@@ -256,7 +260,7 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
             className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-card/80 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur-md transition-all hover:text-foreground hover:bg-card hover:shadow-md cursor-pointer"
           >
             <LayoutGrid className="size-3.5 text-outbound" aria-hidden />
-            Panoda <span className="font-bold text-foreground">{pinCount}</span> sabitlenmiş analiz var
+            {rich("Panoda {n} sabitlenmiş analiz var", { n: <span className="font-bold text-foreground">{pinCount}</span> })}
             <ArrowUpRight className="size-3 text-muted-foreground" aria-hidden />
           </button>
         )}

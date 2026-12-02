@@ -40,8 +40,9 @@ class FakeSummarizer:
     def __init__(self):
         self.calls = []
 
-    async def summarize(self, question, columns, rows):
+    async def summarize(self, question, columns, rows, language="tr"):
         self.calls.append((question, columns, rows))
+        self.language = language
         return "Elektronik %45 payla ilk sırada."
 
 
@@ -105,3 +106,10 @@ def test_join_summary_requires_aggregation_on_every_real_table():
     with pytest.raises(NotAggregatedError):
         # Ek tablodan ham satırlar UNION koluyla sızdırılamaz.
         ensure_aggregated("SELECT 'x', COUNT(*) FROM data UNION ALL SELECT sehir, 1 FROM musteriler", ["musteriler"])
+
+def test_summary_language_is_passed_to_the_model(client):
+    c, fake = client
+    c.post("/summary", json={**BODY, "language": "en"})
+    assert fake.language == "en"
+    c.post("/summary", json=BODY)
+    assert fake.language == "tr"

@@ -1,6 +1,7 @@
 import type { ColumnProfile } from "./data/types";
 import type { GlossaryEntry } from "./glossary";
 import { outboundLog, type OutboundKind } from "./outbound-log";
+import { getLang, t } from "@/lib/i18n";
 
 /** Aynı alan adındaki vekil; next.config.ts `/api/*` isteklerini gerçek API'ye iletir. */
 export const API_URL = "/api";
@@ -62,16 +63,18 @@ export class ApiError extends Error {
   }
 }
 
-const UNREACHABLE = "Yanıt motoruna ulaşılamadı. Backend çalışıyor mu?";
+const UNREACHABLE = t("Yanıt motoruna ulaşılamadı. Backend çalışıyor mu?");
 
 /** Tüm modele giden istekler buradan geçer ve gövdeleri birebir kayda alınır. */
-async function postJson<T>(kind: OutboundKind, path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+async function postJson<T>(kind: OutboundKind, path: string, payload: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  // Arayüz dili: modelin açıklama/özet dilini ve sunucu hata mesajlarının dilini belirler.
+  const body = { ...payload, language: getLang() };
   const logId = outboundLog.record(kind, body);
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept-Language": getLang() },
       body: JSON.stringify(body),
       signal,
     });
@@ -83,7 +86,7 @@ async function postJson<T>(kind: OutboundKind, path: string, body: Record<string
   outboundLog.settle(logId, res.status);
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    const detail = typeof data?.detail === "string" ? data.detail : `İstek başarısız oldu (${res.status}).`;
+    const detail = typeof data?.detail === "string" ? data.detail : t("İstek başarısız oldu ({status}).", { status: res.status });
     throw new ApiError(detail, res.status);
   }
   return data as T;
@@ -133,10 +136,10 @@ export function summaryPayload(result: { columns: string[]; rows: Record<string,
   | { ok: true; columns: string[]; rows: (string | number | boolean | null)[][] }
   | { ok: false; reason: string } {
   if (result.rows.length > SUMMARY_MAX_ROWS) {
-    return { ok: false, reason: `Özet en fazla ${SUMMARY_MAX_ROWS} satırlık toplu sonuçlar için yapılabilir.` };
+    return { ok: false, reason: t("Özet en fazla {n} satırlık toplu sonuçlar için yapılabilir.", { n: SUMMARY_MAX_ROWS }) };
   }
   if (result.columns.length > SUMMARY_MAX_COLUMNS) {
-    return { ok: false, reason: `Özet en fazla ${SUMMARY_MAX_COLUMNS} sütunlu sonuçlar için yapılabilir.` };
+    return { ok: false, reason: t("Özet en fazla {n} sütunlu sonuçlar için yapılabilir.", { n: SUMMARY_MAX_COLUMNS }) };
   }
   const cell = (v: unknown) =>
     v === null || v === undefined ? null : typeof v === "number" || typeof v === "boolean" ? v : String(v).slice(0, 120);

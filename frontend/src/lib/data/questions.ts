@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import type { ColumnProfile } from "./types";
 
 // İş verisinde "asıl ölçü" olmaya aday sütun adları (Türkçe + İngilizce). Toplanabilir tutarlar,
@@ -6,7 +7,7 @@ const MEASURE_STRONG = /(tutar|toplam|gelir|ciro|satis|satış|kar|kâr|revenue|
 const MEASURE_WEAK = /(fiyat|maliyet|gider|price|cost|usd|try|eur)/i;
 
 /** "toplam toplam_tutar" gibi tekrarları önler. */
-const sum = (c: ColumnProfile) => (/(toplam|total|sum)/i.test(c.name) ? c.name : `toplam ${c.name}`);
+const sum = (c: ColumnProfile) => (/(toplam|total|sum)/i.test(c.name) ? c.name : t("toplam {col}", { col: c.name }));
 
 function measureScore(c: ColumnProfile): number {
   // Ada göre ipucu en güçlü sinyal; sonra değer çeşitliliği (1–4 arası "adet" gibi sütunlar geride kalır).
@@ -57,7 +58,11 @@ export function suggestJoinQuestions(
     if (!relatedTables.has(extra.table)) continue;
     const [dim] = rankColumns(extra.columns).dims;
     if (!dim) continue;
-    out.push(m1 ? `${extra.table} tablosundaki ${dim.name} bazında ${sum(m1)} nedir?` : `${extra.table} tablosundaki ${dim.name} bazında kayıt sayısı nedir?`);
+    out.push(
+      m1
+        ? t("{table} tablosundaki {dim} bazında {measure} nedir?", { table: extra.table, dim: dim.name, measure: sum(m1) })
+        : t("{table} tablosundaki {dim} bazında kayıt sayısı nedir?", { table: extra.table, dim: dim.name }),
+    );
   }
   return out.slice(0, limit);
 }
@@ -79,15 +84,15 @@ export function suggestQuestions(columns: ColumnProfile[], limit = 6): string[] 
   const [t1] = dates;
   const [f1] = flags;
 
-  if (t1 && m1) add(`Aylara göre ${sum(m1)} nasıl değişti?`);
-  if (d1 && m1) add(`${d1.name} bazında ${sum(m1)} nedir?`);
-  if (f1 && (d2 ?? d1)) add(`${(d2 ?? d1).name} bazında ${f1.name} oranı nedir?`);
-  if (d2 && m1) add(`Ortalama ${m1.name} en yüksek olan ${d2.name} hangisi?`);
-  if (m1 && m2) add(`${m1.name} ile ${m2.name} arasında bir ilişki var mı?`);
-  if (t1 && !m1) add(`Aylara göre kayıt sayısı nasıl değişti?`);
-  if (d1) add(`Kayıtların ${d1.name} dağılımı nasıl?`);
-  if (m1) add(`${m1.name} için ortalama, medyan ve en yüksek değer nedir?`);
-  if (out.length === 0) add(`Bu veri setinde kaç kayıt var?`);
+  if (t1 && m1) add(t("Aylara göre {measure} nasıl değişti?", { measure: sum(m1) }));
+  if (d1 && m1) add(t("{dim} bazında {measure} nedir?", { dim: d1.name, measure: sum(m1) }));
+  if (f1 && (d2 ?? d1)) add(t("{dim} bazında {flag} oranı nedir?", { dim: (d2 ?? d1).name, flag: f1.name }));
+  if (d2 && m1) add(t("Ortalama {measure} en yüksek olan {dim} hangisi?", { measure: m1.name, dim: d2.name }));
+  if (m1 && m2) add(t("{a} ile {b} arasında bir ilişki var mı?", { a: m1.name, b: m2.name }));
+  if (t1 && !m1) add(t("Aylara göre kayıt sayısı nasıl değişti?"));
+  if (d1) add(t("Kayıtların {dim} dağılımı nasıl?", { dim: d1.name }));
+  if (m1) add(t("{measure} için ortalama, medyan ve en yüksek değer nedir?", { measure: m1.name }));
+  if (out.length === 0) add(t("Bu veri setinde kaç kayıt var?"));
 
   return out.slice(0, limit);
 }

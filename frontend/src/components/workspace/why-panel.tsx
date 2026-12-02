@@ -7,6 +7,7 @@ import { humanize } from "@/lib/chart-spec";
 import { formatInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { explainChange, fmtChange, fmtDelta, fmtNum, periodLabel, type DimBreakdown, type Segment, type WhyOutcome, type WhyRunner, type WhyTarget } from "@/lib/why";
+import { locale, t } from "@/lib/i18n";
 
 /** Yanıt kartına "Neden değişti?" analizi için motordan gelenler. */
 export interface WhyContext {
@@ -33,7 +34,7 @@ export function WhyPanel({ sql, result, target, context }: { sql: string; result
   useEffect(() => {
     let cancelled = false;
     void explainChange(context.runner, { sql, result, timeCol, valueCol, from, to, tables: context.tables })
-      .catch((): WhyOutcome => ({ ok: false, reason: "Analiz çalıştırılamadı." }))
+      .catch((): WhyOutcome => ({ ok: false, reason: t("Analiz çalıştırılamadı.") }))
       .then((out) => !cancelled && setDone({ key: `${valueCol}|${from}|${to}`, outcome: out }));
     return () => {
       cancelled = true;
@@ -44,15 +45,15 @@ export function WhyPanel({ sql, result, target, context }: { sql: string; result
   const selectClass = "rounded-md border border-border/70 bg-card px-2 py-1 text-xs text-foreground";
 
   return (
-    <section aria-label="Neden değişti analizi" className="flex flex-col gap-3 rounded-2xl border border-local/30 bg-card/60 p-4 shadow-xs backdrop-blur-sm animate-in fade-in">
+    <section aria-label={t("Neden değişti analizi")} className="flex flex-col gap-3 rounded-2xl border border-local/30 bg-card/60 p-4 shadow-xs backdrop-blur-sm animate-in fade-in">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
         <p className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-local">
           <Compass className="size-3.5" aria-hidden />
-          Değişim Analizi &bull; Model Kullanılmadı
+          {t("Değişim Analizi • Model Kullanılmadı")}
         </p>
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           {valueCols.length > 1 && (
-            <select aria-label="Ölçü" value={valueCol} onChange={(e) => setValueCol(e.target.value)} className={selectClass}>
+            <select aria-label={t("Ölçü")} value={valueCol} onChange={(e) => setValueCol(e.target.value)} className={selectClass}>
               {valueCols.map((c) => (
                 <option key={c} value={c}>
                   {humanize(c)}
@@ -60,7 +61,7 @@ export function WhyPanel({ sql, result, target, context }: { sql: string; result
               ))}
             </select>
           )}
-          <select aria-label="Başlangıç dönemi" value={from} onChange={(e) => setFrom(e.target.value)} className={selectClass}>
+          <select aria-label={t("Başlangıç dönemi")} value={from} onChange={(e) => setFrom(e.target.value)} className={selectClass}>
             {periods.filter((p) => p < to).map((p) => (
               <option key={p} value={p}>
                 {label(p)}
@@ -68,7 +69,7 @@ export function WhyPanel({ sql, result, target, context }: { sql: string; result
             ))}
           </select>
           <span aria-hidden>→</span>
-          <select aria-label="Bitiş dönemi" value={to} onChange={(e) => setTo(e.target.value)} className={selectClass}>
+          <select aria-label={t("Bitiş dönemi")} value={to} onChange={(e) => setTo(e.target.value)} className={selectClass}>
             {periods.filter((p) => p > from).map((p) => (
               <option key={p} value={p}>
                 {label(p)}
@@ -81,7 +82,7 @@ export function WhyPanel({ sql, result, target, context }: { sql: string; result
       {!outcome && (
         <p role="status" className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin text-local" aria-hidden />
-          Değişim kategorilere bölünüyor…
+          {t("Değişim kategorilere bölünüyor…")}
         </p>
       )}
 
@@ -112,7 +113,7 @@ export function WhyPanel({ sql, result, target, context }: { sql: string; result
 
           {outcome.after !== outcome.before && (
             <>
-              <div role="tablist" aria-label="Kırılım" className="flex flex-wrap gap-1">
+              <div role="tablist" aria-label={t("Kırılım")} className="flex flex-wrap gap-1">
                 {outcome.breakdowns.map((b, i) => (
                   <button
                     key={b.dim}
@@ -134,7 +135,7 @@ export function WhyPanel({ sql, result, target, context }: { sql: string; result
           )}
 
           <p className="font-mono text-[11px] text-muted-foreground">
-            {formatInt(outcome.breakdowns.length)} kırılım tarayıcıda hesaplandı &bull; {formatInt(outcome.ms)} ms &bull; toplamlar orijinal sonuçla doğrulandı
+            {t("{n} kırılım tarayıcıda hesaplandı • {ms} ms • toplamlar orijinal sonuçla doğrulandı", { n: formatInt(outcome.breakdowns.length), ms: formatInt(outcome.ms) })}
           </p>
         </>
       )}
@@ -149,16 +150,17 @@ function ContributionBars({ breakdown, total }: { breakdown: DimBreakdown; total
     const rest = breakdown.segments.slice(MAX_BARS);
     if (rest.length === 0) return head;
     const sum = (k: "before" | "after" | "delta") => rest.reduce((a, s) => a + s[k], 0);
-    return [...head, { key: `Diğer ${rest.length} değer`, before: sum("before"), after: sum("after"), delta: sum("delta") }];
+    return [...head, { key: t("Diğer {n} değer", { n: rest.length }), before: sum("before"), after: sum("after"), delta: sum("delta") }];
   }, [breakdown]);
   const max = Math.max(...shown.map((s) => Math.abs(s.delta)), 1e-9);
 
   return (
-    <ul className="flex flex-col gap-1.5" aria-label={`${humanize(breakdown.dim)} kırılımında katkılar`}>
+    <ul className="flex flex-col gap-1.5" aria-label={t("{dim} kırılımında katkılar", { dim: humanize(breakdown.dim) })}>
       {shown.map((s) => {
         const width = `${(Math.abs(s.delta) / max) * 50}%`;
         const up = s.delta >= 0;
         const sharePct = total !== 0 ? Math.round((s.delta / total) * 100) : 0;
+        const sharePctText = (sharePct / 100).toLocaleString(locale(), { style: "percent" });
         return (
           <li key={s.key} className="grid grid-cols-[minmax(0,6rem)_1fr_auto] items-center gap-2 text-xs sm:grid-cols-[minmax(0,10rem)_1fr_auto]">
             <span className="truncate text-foreground" title={s.key}>
@@ -175,9 +177,9 @@ function ContributionBars({ breakdown, total }: { breakdown: DimBreakdown; total
               <span className={cn("font-semibold", up ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>{fmtDelta(s.delta)}</span>{" "}
               <span className="hidden sm:inline">
                 ({fmtNum(s.before)} → {fmtNum(s.after)}, {fmtChange(s.before, s.after)}
-                {total !== 0 && <>; değişimin %{sharePct}</>})
+                {total !== 0 && <>; {t("değişimin {pct}", { pct: sharePctText })}</>})
               </span>
-              {total !== 0 && <span className="sm:hidden">%{sharePct}</span>}
+              {total !== 0 && <span className="sm:hidden">{sharePctText}</span>}
             </span>
           </li>
         );

@@ -5,11 +5,13 @@ import { useState } from "react";
 import { pinStore, type Pin } from "@/lib/pins";
 import { cn } from "@/lib/utils";
 import { ResultView } from "./result-view";
+import { locale, t } from "@/lib/i18n";
+import { rich } from "@/lib/i18n-rich";
 
-const dateFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dateFmt = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailable: boolean }) {
-  const [dashboardTitle, setDashboardTitle] = useState("InsightFlow Yönetici Panosu");
+  const [dashboardTitle, setDashboardTitle] = useState(t("InsightFlow Yönetici Panosu"));
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [executiveNote, setExecutiveNote] = useState("");
   const [showNoteEditor, setShowNoteEditor] = useState(false);
@@ -18,7 +20,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
   if (unavailable) {
     return (
       <p role="alert" className="py-10 text-center text-sm text-muted-foreground">
-        Pano bu tarayıcıda kullanılamıyor: site verisi saklama kapalı veya gizli pencerede olabilirsin.
+        {t("Pano bu tarayıcıda kullanılamıyor: site verisi saklama kapalı veya gizli pencerede olabilirsin.")}
       </p>
     );
   }
@@ -27,10 +29,12 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-2 py-16 text-center">
         <LayoutGrid className="size-6 text-muted-foreground" aria-hidden />
-        <p className="font-medium">Panon boş</p>
+        <p className="font-medium">{t("Panon boş")}</p>
         <p className="text-sm text-muted-foreground">
-          Bir yanıtın altındaki <span className="font-medium text-foreground">Panoya sabitle</span> ile grafikleri burada
-          topla veya <span className="font-medium text-outbound">&ldquo;Otomatik pano hazırla&rdquo;</span> ile verine göre hazır grafiklerden bir pano kur.
+          {rich("Bir yanıtın altındaki {pin} ile grafikleri burada topla veya {auto} ile verine göre hazır grafiklerden bir pano kur.", {
+            pin: <span className="font-medium text-foreground">{t("Panoya sabitle")}</span>,
+            auto: <span className="font-medium text-outbound">{t("“Otomatik pano hazırla”")}</span>,
+          })}
         </p>
       </div>
     );
@@ -59,7 +63,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
                   type="button"
                   onClick={() => setIsEditingTitle(true)}
                   className="rounded-md p-1 text-muted-foreground opacity-70 hover:bg-card hover:text-foreground hover:opacity-100 transition-opacity cursor-pointer"
-                  title="Başlığı Düzenle"
+                  title={t("Başlığı Düzenle")}
                 >
                   <Edit3 className="size-3.5" />
                 </button>
@@ -77,27 +81,27 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
                 type="button"
                 onClick={() => setLayout("grid")}
                 aria-pressed={layout === "grid"}
-                title="2 Sütunlu Izgara"
+                title={t("2 Sütunlu Izgara")}
                 className={cn(
                   "flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all cursor-pointer",
                   layout === "grid" ? "bg-panel text-foreground font-semibold shadow-xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <Columns2 className="size-3.5" />
-                <span className="hidden sm:inline">Izgara (2x)</span>
+                <span className="hidden sm:inline">{t("Izgara (2x)")}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLayout("stack")}
                 aria-pressed={layout === "stack"}
-                title="Tek Sütun Geniş Akış"
+                title={t("Tek Sütun Geniş Akış")}
                 className={cn(
                   "flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all cursor-pointer",
                   layout === "stack" ? "bg-panel text-foreground font-semibold shadow-xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <Rows className="size-3.5" />
-                <span className="hidden sm:inline">Geniş (1x)</span>
+                <span className="hidden sm:inline">{t("Geniş (1x)")}</span>
               </button>
             </div>
 
@@ -113,7 +117,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
               )}
             >
               <FileText className="size-3.5" />
-              <span>{executiveNote ? "Notu Düzenle" : "Yönetici Notu Ekle"}</span>
+              <span>{executiveNote ? t("Notu Düzenle") : t("Yönetici Notu Ekle")}</span>
             </button>
 
             {/* PDF İndirme Butonu */}
@@ -127,21 +131,21 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
             <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
               <span className="flex items-center gap-1 text-outbound font-medium">
                 <Sparkles className="size-3" />
-                Yönetici Notu & Rapor Açıklaması (PDF Rapor kapağına eklenir)
+                {t("Yönetici Notu & Rapor Açıklaması (PDF Rapor kapağına eklenir)")}
               </span>
               <button
                 type="button"
                 onClick={() => setShowNoteEditor(false)}
                 className="text-xs hover:text-foreground cursor-pointer"
               >
-                Kapat
+                {t("Kapat")}
               </button>
             </div>
             <textarea
               rows={2}
               value={executiveNote}
               onChange={(e) => setExecutiveNote(e.target.value)}
-              placeholder="Örn: Bu pano 2026 Q3 çeyreğinde gerçekleşen satış trendlerini, en karlı bölgeleri ve müşteri risk oranlarını özetlemektedir."
+              placeholder={t("Örn: Bu pano 2026 Q3 çeyreğinde gerçekleşen satış trendlerini, en karlı bölgeleri ve müşteri risk oranlarını özetlemektedir.")}
               className="w-full rounded-lg border border-border/80 bg-background/80 p-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-outbound focus:outline-none focus:ring-1 focus:ring-outbound"
             />
           </div>
@@ -168,8 +172,8 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
                 type="button"
                 onClick={() => void pinStore.remove(pin.id)}
                 className="grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
-                aria-label={`"${pin.question}" grafiğini panodan kaldır`}
-                title="Panodan Kaldır"
+                aria-label={t("“{q}” grafiğini panodan kaldır", { q: pin.question })}
+                title={t("Panodan Kaldır")}
               >
                 <X className="size-4" />
               </button>
@@ -182,7 +186,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
             {pin.summary && (
               <div className="rounded-xl border border-outbound/20 bg-outbound-soft/30 p-3 text-xs leading-relaxed text-foreground">
                 <span className="font-mono font-semibold text-outbound text-[10px] uppercase block mb-1">
-                  Yönetici İçgörüsü:
+                  {t("Yönetici İçgörüsü:")}
                 </span>
                 {pin.summary}
               </div>
@@ -214,7 +218,7 @@ function ReportButton({ pins, title, note }: { pins: Pin[]; title: string; note?
 
   return (
     <div className="flex items-center gap-2">
-      {state === "error" && <span className="text-xs text-destructive">Rapor oluşturulamadı.</span>}
+      {state === "error" && <span className="text-xs text-destructive">{t("Rapor oluşturulamadı.")}</span>}
       <button
         type="button"
         onClick={() => void download()}
@@ -222,7 +226,7 @@ function ReportButton({ pins, title, note }: { pins: Pin[]; title: string; note?
         className="flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:opacity-90 disabled:opacity-60 cursor-pointer"
       >
         {state === "busy" ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <FileDown className="size-3.5" aria-hidden />}
-        {state === "busy" ? "PDF Hazırlanıyor…" : "Raporu İndir (PDF)"}
+        {state === "busy" ? t("PDF Hazırlanıyor…") : t("Raporu İndir (PDF)")}
       </button>
     </div>
   );

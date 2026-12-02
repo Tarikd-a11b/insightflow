@@ -100,6 +100,10 @@ class GlossaryEntry(BaseModel):
 Glossary = Annotated[list[GlossaryEntry], Field(max_length=MAX_GLOSSARY)]
 
 
+# Arayüz dili: modelin açıklama/neden/özet metinlerini ve hata mesajlarının dilini belirler. Eski istemciler için Türkçe.
+Language = Literal["tr", "en"]
+
+
 class QueryPayload(BaseModel):
     question: Question
     columns: Columns
@@ -107,6 +111,7 @@ class QueryPayload(BaseModel):
     tables: Annotated[list[TableSchema], Field(max_length=MAX_EXTRA_TABLES)] = []
     relationships: Annotated[list[Relationship], Field(max_length=MAX_RELATIONSHIPS)] = []
     glossary: Glossary = []
+    language: Language = "tr"
 
     @model_validator(mode="after")
     def consistent_tables(self) -> "QueryPayload":
@@ -158,6 +163,7 @@ class SummaryRequest(BaseModel):
     rows: Annotated[list[list[Cell]], Field(min_length=1, max_length=20)]
     # Sonucu üreten SQL'in okuyabileceği ek tablolar (doğrulama için).
     tables: Annotated[list[TableName], Field(max_length=MAX_EXTRA_TABLES)] = []
+    language: Language = "tr"
 
     @field_validator("rows")
     @classmethod

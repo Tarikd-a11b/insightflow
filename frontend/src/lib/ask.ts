@@ -1,6 +1,7 @@
 import { requestRepair, requestSql, type ChartKind, type HistoryItem, type SchemaPayload, type SqlResponse } from "./api";
 import type { QueryResult } from "./data/types";
 import { sanitizeError } from "./sanitize";
+import { t } from "./i18n";
 
 export const MAX_REPAIRS = 3;
 
@@ -61,7 +62,7 @@ export async function ask(
       if (repairs >= MAX_REPAIRS) {
         return {
           kind: "failed",
-          message: `Sorgu ${MAX_REPAIRS} onarım denemesinden sonra da çalışmadı: ${sanitizeError(raw)}`,
+          message: t("Sorgu {n} onarım denemesinden sonra da çalışmadı: {err}", { n: MAX_REPAIRS, err: sanitizeError(raw) }),
           lastSql: response.sql,
         };
       }

@@ -27,7 +27,7 @@ test.describe("veri çekirdeği", () => {
 
   test("noktalı virgüllü, virgül ondalıklı Türkçe CSV sayıları sayı olarak okunur", async ({ page }) => {
     await mockApi(page);
-    await page.goto("/uygulama");
+    await page.goto("/");
     await page.locator("input[type=file]").setInputFiles({
       name: "satis.csv",
       mimeType: "text/csv",
@@ -54,7 +54,8 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
     await expect(card).toContainText("Nasıl hesaplandı: Test sorgusu.");
 
     const [body] = api.bodies("/sql");
-    expect(Object.keys(body).sort()).toEqual(["columns", "question"]);
+    expect(Object.keys(body).sort()).toEqual(["columns", "language", "question"]);
+    expect(body.language).toBe("tr");
     // Reklam engelleyiciler üçüncü taraf alan adlarını engelliyor; API istekleri aynı alan adındaki /api'den gitmeli.
     expect(api.urls("/sql")[0]).toBe(new URL("/api/sql", page.url()).href);
     expect(body.columns).toHaveLength(11);
@@ -108,7 +109,7 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
 
   test("iki tablolu veri seti: ilişki tarayıcıda bulunur, JOIN tarayıcıda çalışır, modele yalnızca şema ve ilişki gider", async ({ page }) => {
     const api = await mockApi(page);
-    await page.goto("/uygulama");
+    await page.goto("/");
     await page.getByRole("button", { name: /Siparişler \+ müşteriler/ }).click();
     await page.getByRole("tab", { name: "Veri Tablosu" }).waitFor({ timeout: 45_000 });
 
@@ -516,7 +517,7 @@ test.describe("veri sağlığı (tarayıcıda tarama ve tek tık düzeltme)", ()
 
   test("sorunları bulur, düzeltmeler orijinale dokunmadan uygulanır, modele temiz şema gider ve geri alınabilir", async ({ page }) => {
     const api = await mockApi(page);
-    await page.goto("/uygulama");
+    await page.goto("/");
     const apiCalls: string[] = [];
     page.on("request", (req) => /\/api\/(sql|repair|summary)/.test(req.url()) && apiCalls.push(req.url()));
     await page.locator("input[type=file]").setInputFiles({ name: "kirli.csv", mimeType: "text/csv", buffer: Buffer.from(DIRTY, "utf-8") });

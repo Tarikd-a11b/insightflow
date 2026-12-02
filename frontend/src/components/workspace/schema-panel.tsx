@@ -4,28 +4,29 @@ import { Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ColumnKind, ColumnProfile, DatasetProfile } from "@/lib/data/types";
 import { formatInt } from "@/lib/format";
+import { locale, t } from "@/lib/i18n";
 
 const KIND_BADGE: Record<ColumnKind, { label: string; class: string }> = {
-  numeric: { label: "SAYI", class: "bg-blue-500/10 text-blue-500 border-blue-500/20" },
-  temporal: { label: "TARİH", class: "bg-amber-500/10 text-amber-500 border-amber-500/20" },
-  boolean: { label: "E/H", class: "bg-purple-500/10 text-purple-500 border-purple-500/20" },
-  text: { label: "METİN", class: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" },
-  other: { label: "DİĞER", class: "bg-muted text-muted-foreground border-border" },
+  numeric: { label: t("SAYI"), class: "bg-blue-500/10 text-blue-500 border-blue-500/20" },
+  temporal: { label: t("TARİH"), class: "bg-amber-500/10 text-amber-500 border-amber-500/20" },
+  boolean: { label: t("E/H"), class: "bg-purple-500/10 text-purple-500 border-purple-500/20" },
+  text: { label: t("METİN"), class: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" },
+  other: { label: t("DİĞER"), class: "bg-muted text-muted-foreground border-border" },
 };
 
 function describe(c: ColumnProfile): string {
-  if (c.identifier) return "Her satırda farklı (kimlik)";
+  if (c.identifier) return t("Her satırda farklı (kimlik)");
   if (c.kind === "numeric" || c.kind === "temporal") {
-    return c.min !== null && c.max !== null ? `${shorten(c.min)} &rarr; ${shorten(c.max)}` : "";
+    return c.min !== null && c.max !== null ? `${shorten(c.min)} → ${shorten(c.max)}` : "";
   }
-  return `${formatInt(c.distinct)} farklı değer`;
+  return t("{n} farklı değer", { n: formatInt(c.distinct) });
 }
 
 function shorten(v: string): string {
   const s = /^\d{4}-\d{2}-\d{2}[ T]00:00:00/.test(v) ? v.slice(0, 10) : v;
   const n = Number(s);
   if (s.trim() !== "" && Number.isFinite(n)) {
-    return new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2, notation: Math.abs(n) >= 1e6 ? "compact" : "standard" }).format(n);
+    return new Intl.NumberFormat(locale(), { maximumFractionDigits: 2, notation: Math.abs(n) >= 1e6 ? "compact" : "standard" }).format(n);
   }
   return s.length > 14 ? `${s.slice(0, 13)}…` : s;
 }
@@ -45,10 +46,10 @@ export function SchemaPanel({ profile }: { profile: DatasetProfile }) {
     <section aria-labelledby="schema-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <h2 id="schema-heading" className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5 font-mono">
-          <span>Şema ve Sütun Profili</span>
+          <span>{t("Şema ve Sütun Profili")}</span>
         </h2>
         <span className="font-mono text-xs text-muted-foreground bg-panel px-2 py-0.5 rounded border border-border/60">
-          {profile.columns.length} Sütun
+          {t("{n} Sütun", { n: profile.columns.length })}
         </span>
       </div>
 
@@ -60,7 +61,7 @@ export function SchemaPanel({ profile }: { profile: DatasetProfile }) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Sütun veya tip ara…"
+            placeholder={t("Sütun veya tip ara…")}
             className="w-full rounded-lg border border-border/70 bg-card/60 pl-8 pr-7 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-outbound/60"
           />
           {query && (
@@ -78,7 +79,7 @@ export function SchemaPanel({ profile }: { profile: DatasetProfile }) {
       <ul className="flex flex-col gap-1.5 max-h-[360px] overflow-y-auto pr-1">
         {filteredColumns.map((c) => {
           const badge = c.identifier
-            ? { label: "KİMLİK", class: "bg-amber-500/10 text-amber-500 border-amber-500/30 font-bold" }
+            ? { label: t("KİMLİK"), class: "bg-amber-500/10 text-amber-500 border-amber-500/30 font-bold" }
             : KIND_BADGE[c.kind];
 
           return (
@@ -123,13 +124,15 @@ function NullMeter({ percent }: { percent: number }) {
   return (
     <span
       className="flex shrink-0 items-center gap-1.5"
-      title={`%${percent.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} boş`}
+      title={t("{pct} boş", { pct: (percent / 100).toLocaleString(locale(), { style: "percent", maximumFractionDigits: 1 }) })}
     >
       <span className="h-1 w-8 overflow-hidden rounded-full bg-muted border border-border/40" aria-hidden>
         <span className="block h-full rounded-full bg-local" style={{ width: `${filled}%` }} />
       </span>
       <span className="font-mono text-[10px] text-muted-foreground">
-        {percent === 0 ? "%100 dolu" : `%${Math.round(percent)} boş`}
+        {percent === 0
+          ? t("{pct} dolu", { pct: (1).toLocaleString(locale(), { style: "percent" }) })
+          : t("{pct} boş", { pct: (Math.round(percent) / 100).toLocaleString(locale(), { style: "percent" }) })}
       </span>
     </span>
   );
