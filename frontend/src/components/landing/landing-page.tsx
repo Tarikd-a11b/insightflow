@@ -1,55 +1,28 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { DEMO_DATASETS } from "@/lib/demo";
-import { AskDemo } from "./ask-demo";
-import { Riddle } from "./interactive";
+import { DataMorphCanvas } from "@/components/ui/data-morph-canvas";
 import { LandingHeader } from "./landing-header";
-import { CountUp, Reveal } from "./motion";
-import { Redaction } from "./redaction";
+import { Story } from "./story";
 
 /*
- * Tanıtım sayfası: dört durak. Ne gizli kalır → nasıl cevap gelir → neden sözlük → ölçüm.
- * Sayfadaki her sayı ölçümden gelir:
- *  - doğruluk: docs/eval/*.json (30.11.2026, 36 soru, referans SQL ile otomatik karşılaştırma)
- *  - güvenlik: backend/tests/test_validator.py (47 saldırı sorgusu)
- *  - örnek cevaplar: eticaret_satis.parquet üzerinde DuckDB (ask-demo.tsx)
- * Bir sonuç değişirse README ile birlikte burası da güncellenmeli.
+ * Tanıtım sayfası (müşteriye dönük): açılışta ad, ardından kaydırmayla ilerleyen
+ * "dağınık veri → tablo → soru + SQL → grafik" hikâyesi, sonunda tek çağrı.
+ * Teknik ölçümler (doğruluk, güvenlik testleri) README'de; burada yok.
  */
 
 const REPO = "https://github.com/Tarikd-a11b/insightflow";
+const NAME = "InsightFlow";
 
 export function LandingPage() {
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground selection:bg-outbound/20">
       <LandingHeader />
       <main>
-        <Hero />
-        <Section id="sor" title={<>Dili yapay zekâ anlar, <span className="text-local">hesabı tarayıcın yapar.</span></>} tone="panel">
-          <AskDemo />
-        </Section>
-        <Section id="bilmece" title="Aynı soru, iki cevap. Hangisi doğru?">
-          <Riddle />
-        </Section>
-        <Results />
+        <Intro />
+        <Story />
         <Closing />
       </main>
     </div>
-  );
-}
-
-function Section({ id, title, tone = "plain", children }: { id: string; title: ReactNode; tone?: "plain" | "panel"; children: ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-baslik`} className={`scroll-mt-14 ${tone === "panel" ? "border-y border-border/60 bg-panel/60" : ""}`}>
-      <div className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-20 sm:px-6 sm:py-24">
-        <Reveal>
-          <h2 id={`${id}-baslik`} className="mx-auto max-w-3xl text-center font-heading text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-            {title}
-          </h2>
-        </Reveal>
-        <Reveal delay={100}>{children}</Reveal>
-      </div>
-    </section>
   );
 }
 
@@ -67,87 +40,51 @@ function PrimaryCta({ size = "md" }: { size?: "md" | "lg" }) {
   );
 }
 
-function Hero() {
+function Intro() {
   return (
-    <section id="ust" className="relative">
-      <div className="mx-auto grid min-h-[calc(100svh-3.5rem)] max-w-6xl content-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-12">
-        <div className="flex min-w-0 flex-col gap-6">
-          <p lang="en" className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">MIS443 · Applied AI in Business</p>
-          <h1 className="font-heading text-[2.6rem] leading-[1.04] font-bold tracking-tight sm:text-6xl lg:text-[3.4rem] xl:text-[3.7rem]">
-            Verine Türkçe sor.
-            <br />
-            <span className="text-local">Verin cihazında kalsın.</span>
-          </h1>
-          <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
-            Yapay zekâ yalnızca sütun adlarını görür ve SQL yazar. Hesabı senin tarayıcın yapar.
-          </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <PrimaryCta />
-            <span className="text-sm text-muted-foreground">Kayıt yok · {DEMO_DATASETS.length} hazır veri seti</span>
-          </div>
-        </div>
-        <Redaction />
-      </div>
-    </section>
-  );
-}
-
-function Results() {
-  const stats: { value: ReactNode; label: string; tone?: "local" }[] = [
-    { value: <CountUp to={0} />, label: "veri satırı modele gitti", tone: "local" },
-    {
-      value: (
-        <>
-          <CountUp to={34} />
-          <span className="text-muted-foreground/50">/36</span>
-        </>
-      ),
-      label: "soruda doğru sonuç",
-    },
-    {
-      value: (
-        <>
-          <CountUp to={47} />
-          <span className="text-muted-foreground/50">/47</span>
-        </>
-      ),
-      label: "saldırı sorgusu reddedildi",
-    },
-  ];
-  return (
-    <section id="sonuclar" aria-labelledby="sonuclar-baslik" className="scroll-mt-14 border-y border-border/60 bg-panel/60">
-      <div className="mx-auto flex max-w-5xl flex-col gap-12 px-4 py-20 sm:px-6 sm:py-24">
-        <h2 id="sonuclar-baslik" className="sr-only">
-          Ölçüm sonuçları
-        </h2>
-        <dl className="grid gap-10 sm:grid-cols-3">
-          {stats.map((s, i) => (
-            <Reveal key={s.label} delay={i * 100} className="flex flex-col items-center gap-2 text-center">
-              <dt className="order-2 text-sm text-muted-foreground">{s.label}</dt>
-              <dd className={`order-1 font-heading text-6xl font-bold tracking-tight sm:text-7xl ${s.tone === "local" ? "text-local" : ""}`}>{s.value}</dd>
-            </Reveal>
+    <section id="ust" className="relative flex min-h-[calc(100svh-3.5rem)] flex-col items-center justify-center overflow-hidden">
+      <DataMorphCanvas />
+      <div className="ambient-glow ambient-glow-indigo top-1/4 left-1/2 size-96 -translate-x-1/2 opacity-30 sm:size-[40rem]" aria-hidden />
+      <div className="relative z-10 flex flex-col items-center gap-6 px-4 text-center">
+        <h1 aria-label={NAME} className="font-heading text-[clamp(3.2rem,13vw,9.5rem)] leading-none font-bold tracking-tighter">
+          {NAME.split("").map((ch, i) => (
+            <span
+              key={i}
+              aria-hidden
+              className={`inline-block animate-[letter-in_0.8s_cubic-bezier(0.22,1,0.36,1)_both] ${i >= 7 ? "text-local" : ""}`}
+              style={{ animationDelay: `${150 + i * 70}ms` }}
+            >
+              {ch}
+            </span>
           ))}
-        </dl>
-        <p className="mx-auto max-w-2xl text-center text-xs leading-relaxed text-muted-foreground">
-          36 sorunun her biri, elle yazılmış bir referans sorgunun sonucuyla otomatik karşılaştırıldı (Gemini, 30.11.2026). Yöntem, sınırlar ve testler{" "}
-          <a href={REPO} className="underline underline-offset-2 hover:text-foreground">
-            GitHub&apos;da
-          </a>
-          .
+        </h1>
+        <span className="-mt-2 h-1 w-40 origin-left rounded-full bg-gradient-to-r from-outbound via-local to-local animate-[line-draw_0.9s_ease-out_1s_both] sm:w-64" aria-hidden />
+        <p className="max-w-xl text-lg text-muted-foreground animate-[rise-in_0.8s_ease-out_1.3s_both] sm:text-2xl">
+          Verine Türkçe sor, cevabı <span className="font-semibold text-foreground">grafikle</span> al.
         </p>
+        <div className="animate-[rise-in_0.8s_ease-out_1.5s_both]">
+          <PrimaryCta size="lg" />
+        </div>
       </div>
+      <a
+        href="#nasil"
+        className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 text-xs text-muted-foreground animate-[rise-in_0.8s_ease-out_1.9s_both] hover:text-foreground"
+      >
+        Nasıl çalışır
+        <ChevronDown className="size-5 animate-bounce" aria-hidden />
+      </a>
     </section>
   );
 }
 
 function Closing() {
   return (
-    <section aria-labelledby="kapanis-baslik">
-      <div className="mx-auto flex max-w-5xl flex-col items-center gap-6 px-4 py-24 text-center sm:px-6">
+    <section aria-labelledby="kapanis-baslik" className="border-t border-border/60 bg-panel/60">
+      <div className="mx-auto flex max-w-5xl flex-col items-center gap-6 px-4 py-24 text-center sm:px-6 sm:py-32">
         <h2 id="kapanis-baslik" className="font-heading text-4xl font-bold tracking-tight text-balance sm:text-6xl">
-          Bir soru sor, <span className="text-local">kendin gör.</span>
+          Sıra senin <span className="text-local">sorunda.</span>
         </h2>
-        <p className="max-w-md text-muted-foreground">Hazır veri setleriyle ya da kendi dosyanla. Dosyan cihazından çıkmaz.</p>
+        <p className="max-w-md text-muted-foreground">Hazır örnek verilerle hemen dene ya da kendi dosyanı yükle. Kayıt gerekmez.</p>
         <PrimaryCta size="lg" />
       </div>
       <footer className="border-t border-border/60">
