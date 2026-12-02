@@ -176,25 +176,8 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-@keyframes packet-right {
-  0% { transform: translateX(-14px); opacity: 0; }
-  20%, 80% { opacity: 1; }
-  100% { transform: translateX(14px); opacity: 0; }
+@keyframes col-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
 }
-@keyframes packet-left {
-  0% { transform: translateX(14px); opacity: 0; }
-  20%, 80% { opacity: 1; }
-  100% { transform: translateX(-14px); opacity: 0; }
-}
-@keyframes blink {
-  0%, 100% { opacity: 0.2; }
-  50% { opacity: 1; }
-}
-@keyframes flow-line {
-  from { left: -6rem; }
-  to { left: 100%; }
-}
-@keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
+
