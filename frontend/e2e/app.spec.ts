@@ -368,22 +368,30 @@ test.describe("şeffaflık, özet ve pano", () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test("sabitlenen grafik sayfa yenilendikten sonra da panoda kalır", async ({ page }) => {
+  test("pano oturuma aittir: sayfa yenilenince ya da veri seti kapatılınca eski analizler kalmaz", async ({ page }) => {
+    test.setTimeout(150_000); // üç kez veri seti açılıyor
     const api = await mockApi(page);
     api.queue("/sql", sqlOk("SELECT kategori, SUM(toplam_tutar) AS ciro FROM data GROUP BY 1 ORDER BY 2 DESC", "bar"));
     await openDemo(page);
     const card = await ask(page, "Kategori cirosu?");
     await card.getByRole("button", { name: "Panoya sabitle" }).click();
     const boardTab = page.getByRole("button", { name: "Pano", exact: true });
-    await expect(boardTab).toBeVisible();
     await expect(boardTab).toContainText("1");
 
+    // Veri seti kapatılıp başka bir set açılınca önceki analiz panoda görünmez.
+    await page.getByRole("button", { name: "Veri setini kapat ve ana ekrana dön" }).click();
+    await page.getByRole("button", { name: /Gelir & gider/ }).click();
+    await page.locator("#question").waitFor({ timeout: 45_000 });
+    await expect(boardTab).not.toContainText(/\d/);
+
+    // Sayfa yenilenince de pano boş başlar.
+    await openDemo(page);
+    await page.getByRole("button", { name: "Otomatik pano hazırla" }).first().click();
+    await expect(boardTab).toContainText("4");
     await page.reload();
-    await page.getByRole("button", { name: /Panoda 1 sabitlenmiş analiz var/ }).click();
-    await expect(page.getByRole("heading", { name: "Kategori cirosu?" })).toBeVisible();
-    await expect(page.locator("[data-chart] svg")).toBeVisible();
-    // Yeni oturumda modele giden kayıt sıfırdır; pano yerel olduğu için şerit etkilenmez.
-    await expect(ledger(page)).toContainText("hiçbir şey");
+    await page.getByRole("button", { name: /E-ticaret satışları/ }).click();
+    await page.locator("#question").waitFor({ timeout: 45_000 });
+    await expect(boardTab).not.toContainText(/\d/);
   });
 
   test("panodaki analizler PDF rapor olarak tarayıcıda üretilip indirilir", async ({ page }, testInfo) => {

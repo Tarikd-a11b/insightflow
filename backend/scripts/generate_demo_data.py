@@ -1,5 +1,8 @@
 """Demo modu için sentetik veri setleri üretir (sabit tohum, tekrarlanabilir): 3 tek tablolu + 1 iki tablolu (JOIN).
 
+Her setin İngilizce bir kopyası da yazılır (arayüz İngilizceyken açılan): satırlar ve sayılar aynı, yalnızca
+sütun adları ve kategorik değerler çevrilir. Çeviri Türkçe dosyadan yapılır; iki dil arasında rakam farkı oluşmaz.
+
 Çalıştırma: uv run python scripts/generate_demo_data.py
 Çıktı: ../frontend/public/demo/*.parquet
 """
@@ -156,6 +159,75 @@ def write(name: str, columns: str, rows: list[tuple]) -> None:
     print(f"{path.name}: {len(rows):,} satır, {path.stat().st_size / 1024:.0f} KB")
 
 
+# İngilizce kopyalar: (Türkçe dosya, İngilizce dosya, [(Türkçe sütun, İngilizce sütun, değer eşlemesi)])
+US_CITIES = {
+    "İstanbul": "New York", "Ankara": "Los Angeles", "İzmir": "Chicago", "Bursa": "Houston",
+    "Antalya": "Phoenix", "Adana": "Philadelphia", "Konya": "San Antonio", "Gaziantep": "San Diego",
+}
+CATEGORIES = {"Elektronik": "Electronics", "Giyim": "Apparel", "Ev & Yaşam": "Home & Living",
+              "Kozmetik": "Beauty", "Kitap": "Books", "Spor": "Sports"}
+ENGLISH = [
+    ("eticaret_satis", "ecommerce_sales", [
+        ("siparis_id", "order_id", None), ("siparis_tarihi", "order_date", None), ("sehir", "city", US_CITIES),
+        ("kategori", "category", CATEGORIES),
+        ("kanal", "channel", {"Mobil Uygulama": "Mobile App", "Web": "Web", "Pazaryeri": "Marketplace"}),
+        ("musteri_segmenti", "customer_segment", {"Yeni": "New", "Sadık": "Loyal", "Kurumsal": "Corporate"}),
+        ("adet", "quantity", None), ("birim_fiyat", "unit_price", None), ("indirim_orani", "discount_rate", None),
+        ("toplam_tutar", "total_amount", None), ("iade_edildi", "returned", None),
+    ]),
+    ("saas_musteri_churn", "saas_customer_churn", [
+        ("musteri_id", "customer_id", None), ("kayit_tarihi", "signup_date", None), ("plan", "plan", None),
+        ("bolge", "region", {"Türkiye": "North America", "Avrupa": "Europe", "Orta Doğu": "Middle East", "Kuzey Amerika": "Asia Pacific"}),
+        ("koltuk_sayisi", "seats", None), ("aylik_gelir_usd", "mrr_usd", None), ("destek_talebi", "support_tickets", None),
+        ("son_giristen_gun", "days_since_last_login", None), ("nps_puani", "nps_score", None),
+        ("churn_oldu", "churned", None), ("churn_tarihi", "churn_date", None),
+    ]),
+    ("finans_gelir_gider", "finance_income_expense", [
+        ("islem_id", "transaction_id", None), ("islem_tarihi", "transaction_date", None),
+        ("departman", "department", {"Satış": "Sales", "İnsan Kaynakları": "Human Resources", "Operasyon": "Operations",
+                                     "Pazarlama": "Marketing", "Bilgi Teknolojileri": "IT"}),
+        ("islem_turu", "type", {"Gelir": "Income", "Gider": "Expense"}),
+        ("kalem", "item", {"Satış Geliri": "Sales Revenue", "Danışmanlık Geliri": "Consulting Revenue",
+                           "Abonelik Geliri": "Subscription Revenue", "Maaş": "Salaries", "Kira": "Rent",
+                           "Pazarlama": "Marketing", "Yazılım Lisansı": "Software Licenses", "Seyahat": "Travel",
+                           "Enerji": "Utilities"}),
+        ("tutar_try", "amount", None),
+    ]),
+    ("siparisler", "orders", [
+        ("siparis_id", "order_id", None), ("musteri_id", "customer_id", "id"), ("siparis_tarihi", "order_date", None),
+        ("kategori", "category", CATEGORIES), ("adet", "quantity", None), ("tutar", "amount", None),
+    ]),
+    ("musteriler", "customers", [
+        ("musteri_id", "customer_id", "id"), ("sehir", "city", US_CITIES),
+        ("segment", "segment", {"Bireysel": "Individual", "Kurumsal": "Corporate", "Öğrenci": "Student"}),
+        ("yas_grubu", "age_group", None), ("kayit_tarihi", "signup_date", None),
+    ]),
+]
+
+
+def sql_str(v: str) -> str:
+    return "'" + v.replace("'", "''") + "'"
+
+
+def write_english() -> None:
+    con = duckdb.connect()
+    for src, dst, cols in ENGLISH:
+        exprs = []
+        for tr, en, mapping in cols:
+            if mapping == "id":  # müşteri kimliği iki tabloda aynı biçimde çevrilir; JOIN bozulmaz
+                exprs.append(f"regexp_replace({tr}, '^M-', 'C-') AS {en}")
+            elif mapping:
+                missing = {r[0] for r in con.execute(f"SELECT DISTINCT {tr} FROM '{(OUT / src).as_posix()}.parquet'").fetchall()} - set(mapping)
+                assert not missing, f"{src}.{tr}: çevirisi olmayan değer {missing}"
+                cases = " ".join(f"WHEN {sql_str(k)} THEN {sql_str(v)}" for k, v in mapping.items())
+                exprs.append(f"CASE {tr} {cases} END AS {en}")
+            else:
+                exprs.append(f"{tr} AS {en}")
+        path = OUT / f"{dst}.parquet"
+        con.execute(f"COPY (SELECT {', '.join(exprs)} FROM '{(OUT / src).as_posix()}.parquet') TO '{path.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
+        print(f"{path.name}: {path.stat().st_size / 1024:.0f} KB")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     write("eticaret_satis",
@@ -176,3 +248,4 @@ if __name__ == "__main__":
     write("musteriler",
           "musteri_id VARCHAR, sehir VARCHAR, segment VARCHAR, yas_grubu VARCHAR, kayit_tarihi DATE",
           customers)
+    write_english()

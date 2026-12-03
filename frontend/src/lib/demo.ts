@@ -1,5 +1,12 @@
 import type { GlossaryEntry } from "./glossary";
-import { t } from "@/lib/i18n";
+import { getLang, t } from "@/lib/i18n";
+
+/**
+ * Her demo setin iki dili var: arayüz İngilizceyken İngilizce dosya (sütun adları ve değerler İngilizce) açılır.
+ * İki dosyada satırlar ve sayılar aynıdır (bkz. backend/scripts/generate_demo_data.py). Sözlük tanımları sütun
+ * adlarını andığı için dile göre ayrı yazılır.
+ */
+const EN = getLang() === "en";
 
 export interface DemoDataset {
   id: string;
@@ -23,50 +30,66 @@ export interface DemoDataset {
 export const DEMO_DATASETS: DemoDataset[] = [
   {
     id: "eticaret",
-    files: ["eticaret_satis.parquet"],
+    files: [EN ? "ecommerce_sales.parquet" : "eticaret_satis.parquet"],
     title: t("E-ticaret satışları"),
     description: t("2024–2025 siparişleri: şehir, kategori, kanal, indirim, iade."),
     sample: t("Kasım kampanyası hangi kategoriyi büyüttü?"),
     rows: 26_403,
     columns: 11,
     format: "parquet",
-    glossary: [
-      { term: t("net ciro"), definition: t("İade edilmeyen siparişlerin (iade_edildi = false) toplam_tutar toplamı.") },
-      { term: t("büyük sipariş"), definition: t("toplam_tutar değeri 5000 TL ve üzeri olan sipariş.") },
-      { term: t("kampanya dönemi"), definition: t("Her yılın Kasım ayı (siparis_tarihi Kasım).") },
-    ],
+    glossary: EN
+      ? [
+          { term: "net revenue", definition: "Sum of total_amount for orders that weren't returned (returned = false)." },
+          { term: "large order", definition: "An order whose total_amount is 5000 or more." },
+          { term: "campaign period", definition: "November of each year (order_date in November)." },
+        ]
+      : [
+          { term: "net ciro", definition: "İade edilmeyen siparişlerin (iade_edildi = false) toplam_tutar toplamı." },
+          { term: "büyük sipariş", definition: "toplam_tutar değeri 5000 TL ve üzeri olan sipariş." },
+          { term: "kampanya dönemi", definition: "Her yılın Kasım ayı (siparis_tarihi Kasım)." },
+        ],
   },
   {
     id: "saas",
-    files: ["saas_musteri_churn.parquet"],
+    files: [EN ? "saas_customer_churn.parquet" : "saas_musteri_churn.parquet"],
     title: t("SaaS müşteri kaybı"),
     description: t("6.200 müşteri: plan, bölge, destek talebi, NPS, churn."),
     sample: t("Hangi planda müşteri kaybı en yüksek?"),
     rows: 6_200,
     columns: 11,
     format: "parquet",
-    glossary: [
-      { term: "MRR", definition: t("Churn olmamış müşterilerin (churn_oldu = false) aylik_gelir_usd toplamı.") },
-      { term: t("riskli müşteri"), definition: t("Henüz churn olmamış, son_giristen_gun 30'dan büyük ve nps_puani 6 veya altı olan müşteri.") },
-    ],
+    glossary: EN
+      ? [
+          { term: "MRR", definition: "Sum of mrr_usd for customers who haven't churned (churned = false)." },
+          { term: "at-risk customer", definition: "A customer who hasn't churned yet, with days_since_last_login above 30 and nps_score of 6 or below." },
+        ]
+      : [
+          { term: "MRR", definition: "Churn olmamış müşterilerin (churn_oldu = false) aylik_gelir_usd toplamı." },
+          { term: "riskli müşteri", definition: "Henüz churn olmamış, son_giristen_gun 30'dan büyük ve nps_puani 6 veya altı olan müşteri." },
+        ],
   },
   {
     id: "finans",
-    files: ["finans_gelir_gider.parquet"],
+    files: [EN ? "finance_income_expense.parquet" : "finans_gelir_gider.parquet"],
     title: t("Gelir & gider"),
     description: t("Departman ve kalem bazında iki yıllık işlem kayıtları."),
     sample: t("Aylık net kâr nasıl değişti?"),
     rows: 1_068,
     columns: 6,
     format: "parquet",
-    glossary: [
-      { term: t("net kâr"), definition: t("islem_turu 'Gelir' olan tutar_try toplamı eksi islem_turu 'Gider' olan tutar_try toplamı.") },
-      { term: t("sabit gider"), definition: t("kalem değeri 'Kira', 'Maaş' veya 'Yazılım Lisansı' olan giderler.") },
-    ],
+    glossary: EN
+      ? [
+          { term: "net profit", definition: "Sum of amount where type is 'Income' minus sum of amount where type is 'Expense'." },
+          { term: "fixed cost", definition: "Expenses whose item is 'Rent', 'Salaries' or 'Software Licenses'." },
+        ]
+      : [
+          { term: "net kâr", definition: "islem_turu 'Gelir' olan tutar_try toplamı eksi islem_turu 'Gider' olan tutar_try toplamı." },
+          { term: "sabit gider", definition: "kalem değeri 'Kira', 'Maaş' veya 'Yazılım Lisansı' olan giderler." },
+        ],
   },
   {
     id: "magaza",
-    files: ["siparisler.parquet", "musteriler.parquet"],
+    files: EN ? ["orders.parquet", "customers.parquet"] : ["siparisler.parquet", "musteriler.parquet"],
     title: t("Siparişler + müşteriler"),
     description: t("13.530 sipariş ve 1.500 müşteri, musteri_id ile birleşiyor."),
     sample: t("Hangi segmentteki müşteriler en çok harcıyor?"),
@@ -74,10 +97,15 @@ export const DEMO_DATASETS: DemoDataset[] = [
     rows: 15_030,
     columns: 11,
     format: "parquet ×2",
-    glossary: [
-      { term: t("aktif müşteri"), definition: t("Son 90 günde (verideki en son sipariş tarihine göre) en az bir siparişi olan müşteri.") },
-      { term: t("sadık müşteri"), definition: t("En az 10 siparişi olan müşteri.") },
-    ],
+    glossary: EN
+      ? [
+          { term: "active customer", definition: "A customer with at least one order in the last 90 days (relative to the latest order date in the data)." },
+          { term: "loyal customer", definition: "A customer with at least 10 orders." },
+        ]
+      : [
+          { term: "aktif müşteri", definition: "Son 90 günde (verideki en son sipariş tarihine göre) en az bir siparişi olan müşteri." },
+          { term: "sadık müşteri", definition: "En az 10 siparişi olan müşteri." },
+        ],
   },
 ];
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Database, FileSpreadsheet, FileUp, LayoutGrid, Loader2, ShieldCheck, Zap } from "lucide-react";
+import { ArrowUpRight, Database, FileSpreadsheet, FileUp, Loader2, ShieldCheck, Zap } from "lucide-react";
 import { useRef, useState } from "react";
 import { DataMorphCanvas } from "@/components/ui/data-morph-canvas";
 import type { EngineProgress } from "@/lib/data/engine";
@@ -16,13 +16,11 @@ interface Props {
   /** Motor dosyasının indirilme durumu (yalnızca indirme sürerken anlamlı). */
   download?: EngineProgress;
   error: string | null;
-  pinCount: number;
-  onOpenBoard: () => void;
 }
 
 const formatMb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 
-export function DatasetPicker({ onFiles, loadingName, download, error, pinCount, onOpenBoard }: Props) {
+export function DatasetPicker({ onFiles, loadingName, download, error }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
@@ -253,17 +251,6 @@ export function DatasetPicker({ onFiles, loadingName, download, error, pinCount,
           </div>
         </section>
 
-        {pinCount > 0 && (
-          <button
-            type="button"
-            onClick={onOpenBoard}
-            className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-card/80 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur-md transition-all hover:text-foreground hover:bg-card hover:shadow-md cursor-pointer"
-          >
-            <LayoutGrid className="size-3.5 text-outbound" aria-hidden />
-            {rich("Panoda {n} sabitlenmiş analiz var", { n: <span className="font-bold text-foreground">{pinCount}</span> })}
-            <ArrowUpRight className="size-3 text-muted-foreground" aria-hidden />
-          </button>
-        )}
 
       </div>
     </div>

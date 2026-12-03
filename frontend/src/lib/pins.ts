@@ -3,7 +3,8 @@ import type { QueryResult } from "./data/types";
 
 /**
  * Grafik panosu. Sabitlenen yanıt, sonuç satırlarıyla birlikte yalnızca bu tarayıcının IndexedDB'sinde
- * saklanır; hiçbir sunucuya gitmez. Veri seti kapatılsa ya da sayfa yenilense de pano kalır.
+ * saklanır; hiçbir sunucuya gitmez. Pano açık veri setinin oturumuna aittir: sayfa açılınca ve veri seti
+ * kapatılınca boşaltılır (bkz. Workspace), başka bir verinin eski analizleri panoda kalmaz.
  */
 
 export interface Pin {
@@ -19,6 +20,8 @@ export interface Pin {
   result: QueryResult;
   /** Kullanıcı onayıyla üretilmiş yönetici özeti (varsa). */
   summary?: string;
+  /** Otomatik pano kartı: pano yeniden kurulunca eskisinin yerine geçer. */
+  auto?: boolean;
 }
 
 const DB_NAME = "insightflow";
@@ -81,6 +84,21 @@ export const pinStore = {
   },
   async remove(id: string): Promise<void> {
     await run("readwrite", (s) => s.delete(id));
+    notify();
+  },
+  /** Otomatik pano kartlarını kaldırır; elle sabitlenenler kalır. */
+  async removeAuto(): Promise<void> {
+    const all = await run<Pin[]>("readonly", (s) => s.getAll() as IDBRequest<Pin[]>);
+    const ids = all.filter((p) => p.auto).map((p) => p.id);
+    if (!ids.length) return;
+    await run("readwrite", (s) => {
+      ids.slice(0, -1).forEach((id) => s.delete(id));
+      return s.delete(ids[ids.length - 1]);
+    });
+    notify();
+  },
+  async clear(): Promise<void> {
+    await run("readwrite", (s) => s.clear());
     notify();
   },
   subscribe(listener: Listener): () => void {

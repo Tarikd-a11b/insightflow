@@ -89,7 +89,8 @@ export async function generateAutoDashboard(
     );
   }
 
-  // Sorguları tarayıcıdaki motorda sırayla çalıştır ve panoya sabitle
+  // Sorguları tarayıcıdaki motorda sırayla çalıştır ve panoya sabitle; önceki otomatik pano yerini yenisine bırakır.
+  await pinStore.removeAuto();
   const createdPins: Pin[] = [];
 
   // Pano en yeni kartı en üstte gösterir; genel özetin başta kalması için ters sırayla sabitlenir.
@@ -107,6 +108,7 @@ export async function generateAutoDashboard(
         sql: card.sql,
         chart: card.chart,
         result: queryResult,
+        auto: true,
         // KPI kutucukları değerleri zaten gösteriyor; aynı sayıları cümleyle tekrarlamaya gerek yok.
         answer: card.chart === "kpi" ? undefined : (describeResult(queryResult) ?? undefined),
       });

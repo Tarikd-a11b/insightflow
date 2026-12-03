@@ -15,4 +15,9 @@ test("otomatik pano: model çağrısı yok, cümleler sonuçtan hesaplanır, haz
   await expect(page.getByText(/En yüksek toplam tutar: Elektronik \(29,3\sMn/)).toBeVisible();
   await expect(page.getByText(/Yönetici içgörüsü/i)).toHaveCount(0);
   for (const path of ["/sql", "/summary"]) expect(api.bodies(path)).toHaveLength(0);
+
+  // Yeniden kurulunca eski otomatik kartların yerine geçer; pano üst üste birikmez.
+  await page.getByRole("button", { name: "Otomatik pano hazırla" }).last().click();
+  await expect(page.locator("main h3")).toHaveCount(4);
+  await expect(board).toContainText("4");
 });

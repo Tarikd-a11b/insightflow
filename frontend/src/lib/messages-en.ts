@@ -105,7 +105,6 @@ export const EN: Record<string, string> = {
   "Dosya Yükle": "Upload File",
   "Dosya yükle": "Upload file",
   "Hazır Örnek Analitik Veri Kartuşları": "Ready-to-use sample datasets",
-  "Panoda {n} sabitlenmiş analiz var": "{n} pinned analyses on your board",
 
   // Sözlük
   "İş terimleri sözlüğü": "Business glossary",
@@ -225,7 +224,6 @@ export const EN: Record<string, string> = {
   "Rapor oluşturulamadı.": "Couldn't create the report.",
   "PDF Hazırlanıyor…": "Preparing PDF…",
   "Raporu İndir (PDF)": "Download Report (PDF)",
-  "Sabitlenen Analiz Panosu": "Pinned Analysis Board",
 
   // Örnek değerler
   "Değerler okunamadı.": "Couldn't read the values.",
@@ -325,7 +323,6 @@ export const EN: Record<string, string> = {
   "InsightFlow, başa dön": "InsightFlow, back to start",
   "Veri setini kapat ve ana ekrana dön": "Close the dataset and return to the start screen",
   "Pano hazırlanıyor…": "Building board…",
-  "Geri Dön": "Go Back",
   "Veri Tablosu": "Data Table",
   "Tablo": "Table",
   "Pano": "Board",
@@ -428,35 +425,15 @@ export const EN: Record<string, string> = {
   "E-ticaret satışları": "E-commerce sales",
   "2024–2025 siparişleri: şehir, kategori, kanal, indirim, iade.": "2024–2025 orders: city, category, channel, discount, returns.",
   "Kasım kampanyası hangi kategoriyi büyüttü?": "Which category grew during the November campaign?",
-  "net ciro": "net revenue",
-  "İade edilmeyen siparişlerin (iade_edildi = false) toplam_tutar toplamı.": "Sum of toplam_tutar for orders that weren't returned (iade_edildi = false).",
-  "büyük sipariş": "large order",
-  "toplam_tutar değeri 5000 TL ve üzeri olan sipariş.": "An order whose toplam_tutar is 5000 TL or more.",
-  "kampanya dönemi": "campaign period",
-  "Her yılın Kasım ayı (siparis_tarihi Kasım).": "November of each year (siparis_tarihi in November).",
   "SaaS müşteri kaybı": "SaaS customer churn",
   "6.200 müşteri: plan, bölge, destek talebi, NPS, churn.": "6,200 customers: plan, region, support tickets, NPS, churn.",
   "Hangi planda müşteri kaybı en yüksek?": "Which plan has the highest churn?",
-  "Churn olmamış müşterilerin (churn_oldu = false) aylik_gelir_usd toplamı.": "Sum of aylik_gelir_usd for customers who haven't churned (churn_oldu = false).",
-  "riskli müşteri": "at-risk customer",
-  "Henüz churn olmamış, son_giristen_gun 30'dan büyük ve nps_puani 6 veya altı olan müşteri.":
-    "A customer who hasn't churned yet, with son_giristen_gun above 30 and nps_puani of 6 or below.",
   "Gelir & gider": "Income & expenses",
   "Departman ve kalem bazında iki yıllık işlem kayıtları.": "Two years of transactions by department and line item.",
   "Aylık net kâr nasıl değişti?": "How did monthly net profit change?",
-  "net kâr": "net profit",
-  "islem_turu 'Gelir' olan tutar_try toplamı eksi islem_turu 'Gider' olan tutar_try toplamı.":
-    "Sum of tutar_try where islem_turu is 'Gelir' minus sum of tutar_try where islem_turu is 'Gider'.",
-  "sabit gider": "fixed cost",
-  "kalem değeri 'Kira', 'Maaş' veya 'Yazılım Lisansı' olan giderler.": "Expenses whose kalem is 'Kira', 'Maaş' or 'Yazılım Lisansı'.",
   "Siparişler + müşteriler": "Orders + customers",
-  "13.530 sipariş ve 1.500 müşteri, musteri_id ile birleşiyor.": "13,530 orders and 1,500 customers, joined on musteri_id.",
+  "13.530 sipariş ve 1.500 müşteri, musteri_id ile birleşiyor.": "13,530 orders and 1,500 customers, joined on customer_id.",
   "Hangi segmentteki müşteriler en çok harcıyor?": "Which customer segment spends the most?",
-  "aktif müşteri": "active customer",
-  "Son 90 günde (verideki en son sipariş tarihine göre) en az bir siparişi olan müşteri.":
-    "A customer with at least one order in the last 90 days (relative to the latest order date in the data).",
-  "sadık müşteri": "loyal customer",
-  "En az 10 siparişi olan müşteri.": "A customer with at least 10 orders.",
   "Demo veri seti indirilemedi ({status}).": "Couldn't download the sample dataset ({status}).",
 
   // Otomatik keşif

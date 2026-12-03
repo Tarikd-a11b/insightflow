@@ -32,4 +32,17 @@ describe("pinStore", () => {
     expect(listener).toHaveBeenCalledTimes(4);
     unsubscribe();
   });
+
+  it("otomatik pano kartları yenisiyle değişir, elle sabitlenenler kalır; clear panoyu boşaltır", async () => {
+    await pinStore.clear();
+    const manual = await pinStore.add(base);
+    await pinStore.add({ ...base, question: "Genel özet", auto: true });
+    await pinStore.add({ ...base, question: "Aylık trend", auto: true });
+
+    await pinStore.removeAuto();
+    expect((await pinStore.list()).map((p) => p.id)).toEqual([manual.id]);
+
+    await pinStore.clear();
+    expect(await pinStore.list()).toEqual([]);
+  });
 });

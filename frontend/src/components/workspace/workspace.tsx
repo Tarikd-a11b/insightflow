@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ArrowUpRight, BarChart2, BookOpen, ChevronDown, Columns3, Compass, CornerDownRight, FileSpreadsheet, LayoutDashboard, LayoutTemplate, Loader2, MessageSquareText, PanelLeft, RefreshCw, Search, ShieldCheck, Sparkles, Square, Table2, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart2, BookOpen, ChevronDown, Columns3, Compass, CornerDownRight, FileSpreadsheet, LayoutDashboard, LayoutTemplate, Loader2, MessageSquareText, PanelLeft, RefreshCw, Search, ShieldCheck, Sparkles, Square, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, checkHealth, toColumnPayload, type ChartKind, type HistoryItem, type SchemaPayload } from "@/lib/api";
 import { ask } from "@/lib/ask";
@@ -24,6 +24,7 @@ import { DatasetPicker } from "./dataset-picker";
 import { GlossaryDialog } from "./glossary-dialog";
 import { HealthPanel, openFixCount, useHealthReport } from "./health-panel";
 import { useOutboundLog, usePins } from "./hooks";
+import { pinStore } from "@/lib/pins";
 import { OutboundPanel } from "./outbound-panel";
 import { Pinboard } from "./pinboard";
 import { PreviewTable } from "./preview-table";
@@ -53,7 +54,6 @@ export function Workspace() {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [view, setView] = useState<View>("answers");
-  const [boardOnly, setBoardOnly] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   /** Telefonda kenar çubuğu tam ekran panel olarak açılır; geniş ekranda her zaman görünür. */
   const [sideOpen, setSideOpen] = useState(false);
@@ -200,6 +200,11 @@ export function Workspace() {
     };
   });
 
+  // Pano oturuma aittir: önceki ziyaretten ya da başka bir veri setinden kalan analizler gösterilmez.
+  useEffect(() => {
+    void pinStore.clear().catch(() => {});
+  }, []);
+
   useEffect(() => {
     refreshHealth();
     return () => stopHealthRef.current?.();
@@ -221,7 +226,7 @@ export function Workspace() {
     setSideOpen(false);
     setView("answers");
     setQuestion("");
-    setBoardOnly(false);
+    void pinStore.clear().catch(() => {});
     outboundLog.clear();
     setSharedValues({});
     setContextChoice({ mode: "auto" });
@@ -482,31 +487,12 @@ export function Workspace() {
       <div className="flex min-h-screen flex-col bg-background selection:bg-outbound/20">
         {header}
         <main className="flex-1 overflow-y-auto">
-          {boardOnly ? (
-            <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setBoardOnly(false)}
-                  className="flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-xs transition-colors hover:text-foreground"
-                >
-                  <ArrowLeft className="size-3.5" aria-hidden />
-                  {t("Geri Dön")}
-                </button>
-                <h1 className="text-xl font-semibold">{t("Sabitlenen Analiz Panosu")}</h1>
-              </div>
-              <Pinboard pins={pins} unavailable={pinsUnavailable} />
-            </div>
-          ) : (
-            <DatasetPicker
-              onFiles={(entries) => void load(entries)}
-              loadingName={state.status === "loading" ? state.name : null}
-              download={state.status === "loading" ? state.download : undefined}
-              error={state.status === "error" ? state.message : null}
-              pinCount={pins?.length ?? 0}
-              onOpenBoard={() => setBoardOnly(true)}
-            />
-          )}
+          <DatasetPicker
+            onFiles={(entries) => void load(entries)}
+            loadingName={state.status === "loading" ? state.name : null}
+            download={state.status === "loading" ? state.download : undefined}
+            error={state.status === "error" ? state.message : null}
+          />
         </main>
         {panel}
       </div>
