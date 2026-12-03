@@ -28,7 +28,11 @@ export interface Turn {
   parentId?: number;
   /** "explore": otomatik keşiften gelen, model kullanılmadan üretilmiş içgörü. */
   origin?: "explore";
+  /** Aynı anda üretilen kartlar (keşif) listede kendi sıralarını korur. */
+  batch?: number;
   outcome: AskOutcome | null;
+  /** Soru kutusundaki "Görünüm" tercihi: uygunsa yanıt bu grafikle açılır. */
+  preferredChart?: ChartKind;
 }
 
 type Answer = Extract<AskOutcome, { kind: "answer" }>;
@@ -66,27 +70,38 @@ export function AnswerCard({
   parentQuestion?: string;
 }) {
   const { outcome } = turn;
+  const rows = outcome?.kind === "answer" ? outcome.result.rows.length : null;
   return (
     <article
       data-turn={turn.id}
-      className={cn(
-        "flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5 backdrop-blur-xl transition-all shadow-xs last:border-border/70",
-        isContext && "border-l-4 border-l-outbound bg-card/90 shadow-md",
-      )}
+      className={cn("surface overflow-hidden rounded-xl", isContext && "border-outbound/45")}
     >
-      {parentQuestion && (
-        <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground font-mono">
-          <CornerDownRight className="size-3.5 shrink-0 text-outbound" aria-hidden />
-          <span className="truncate">{t("“{q}” sorgusunun devamı", { q: parentQuestion })}</span>
+      <header className="flex flex-col gap-1 border-b border-border/80 bg-muted/40 px-4 py-3.5 sm:px-5">
+        <p className="flex flex-wrap items-center gap-2 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+          {turn.origin === "explore" ? (
+            <span className="inline-flex items-center gap-1.5 normal-case tracking-normal text-local">
+              <Compass className="size-3.5" aria-hidden />
+              {t("Otomatik EDA Keşif Analizi • Model Kullanılmadı")}
+            </span>
+          ) : (
+            <span>{t("Analiz raporu")}</span>
+          )}
+          {rows !== null && (
+            <>
+              <span aria-hidden>•</span>
+              <span className="tabular normal-case tracking-normal">{t("{n} satır", { n: formatInt(rows) })}</span>
+            </>
+          )}
         </p>
-      )}
-      {turn.origin === "explore" && (
-        <p className="inline-flex items-center gap-1.5 text-xs text-local font-mono">
-          <Compass className="size-3.5" aria-hidden />
-          {t("Otomatik EDA Keşif Analizi • Model Kullanılmadı")}
-        </p>
-      )}
-      <h3 className="font-heading text-lg leading-snug font-semibold text-foreground">{turn.question}</h3>
+        {parentQuestion && (
+          <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <CornerDownRight className="size-3.5 shrink-0 text-outbound" aria-hidden />
+            <span className="truncate">{t("“{q}” sorgusunun devamı", { q: parentQuestion })}</span>
+          </p>
+        )}
+        <h3 className="text-[15px] leading-snug font-semibold text-foreground">{turn.question}</h3>
+      </header>
+      <div className="flex flex-col gap-4 p-4 sm:p-5">
 
       {!outcome && turn.step && (
         <div className="flex items-center gap-3">
@@ -122,8 +137,9 @@ export function AnswerCard({
       )}
 
       {outcome?.kind === "answer" && (
-        <AnswerBody question={turn.question} answer={outcome} datasetName={datasetName} tableNames={tableNames} why={why} fromExplore={turn.origin === "explore"} onContinue={() => onContinue(turn.id)} />
+        <AnswerBody question={turn.question} answer={outcome} preferredChart={turn.preferredChart} datasetName={datasetName} tableNames={tableNames} why={why} fromExplore={turn.origin === "explore"} onContinue={() => onContinue(turn.id)} />
       )}
+      </div>
     </article>
   );
 }
@@ -145,7 +161,9 @@ function AnswerBody({
   tableNames,
   why,
   fromExplore = false,
+  preferredChart,
 }: {
+  preferredChart?: ChartKind;
   question: string;
   /** Keşif kartının açıklaması zaten bulgu cümlesi; ikinci bir cevap cümlesi eklenmez. */
   fromExplore?: boolean;
@@ -157,11 +175,12 @@ function AnswerBody({
 }) {
   const chartOptions = useMemo(() => getAvailableChartKinds(answer.result), [answer.result]);
   const initialChart = useMemo<ChartKind>(() => {
+    if (preferredChart && chartOptions.some((o) => o.kind === preferredChart && o.available)) return preferredChart;
     const directMatch = chartOptions.find((o) => o.kind === answer.chart && o.available);
     if (directMatch) return answer.chart;
     const firstAvailable = chartOptions.find((o) => o.available);
     return firstAvailable ? firstAvailable.kind : "table";
-  }, [chartOptions, answer.chart]);
+  }, [chartOptions, answer.chart, preferredChart]);
 
   const [selectedChart, setSelectedChart] = useState<ChartKind>(initialChart);
   const [pinId, setPinId] = useState<string | null>(null);
@@ -183,9 +202,9 @@ function AnswerBody({
   return (
     <>
       {answerText && (
-        <p data-answer className="flex items-start gap-2 rounded-xl border border-local/30 bg-local/5 px-3 py-2.5 text-[15px] leading-relaxed font-medium text-foreground">
-          <Lightbulb className="mt-1 size-4 shrink-0 text-local" aria-hidden />
-          <span>{answerText}</span>
+        <p data-answer className="-mx-4 -mt-4 flex items-start gap-2.5 border-b border-border/80 bg-outbound-soft/50 px-4 py-3.5 text-sm leading-relaxed text-foreground sm:-mx-5 sm:-mt-5 sm:px-5">
+          <Lightbulb className="mt-0.5 size-4 shrink-0 text-outbound" aria-hidden />
+          <span className="font-medium">{answerText}</span>
         </p>
       )}
       {answerText ? (
@@ -202,7 +221,7 @@ function AnswerBody({
         <>
           {/* Akıllı Grafik & Görünüm Değiştirici (Dynamic Chart Switcher with Heuristics) */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div role="tablist" aria-label={t("Görselleştirme Seçimi")} className="flex flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-panel/80 p-1 text-xs shadow-inner backdrop-blur-sm">
+            <div role="tablist" aria-label={t("Görselleştirme Seçimi")} className="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-card p-0.5 text-[11px]">
               {chartOptions.map((opt) => {
                 const Icon = CHART_ICONS[opt.kind] ?? BarChart3;
                 const isSelected = selectedChart === opt.kind;
@@ -216,11 +235,11 @@ function AnswerBody({
                     onClick={() => opt.available && setSelectedChart(opt.kind)}
                     title={opt.available ? t("{chart} Grafiğine Geç", { chart: opt.label }) : `${opt.label}: ${opt.reason}`}
                     className={cn(
-                      "group relative flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all select-none",
+                      "group relative flex items-center gap-1.5 rounded px-2 py-1 text-[11px] font-medium transition-colors select-none",
                       isSelected
-                        ? "bg-card text-foreground font-semibold shadow-xs ring-1 ring-border/80"
+                        ? "bg-outbound-soft text-outbound font-semibold"
                         : opt.available
-                        ? "text-muted-foreground hover:bg-card/50 hover:text-foreground cursor-pointer"
+                        ? "text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         : "text-muted-foreground/35 cursor-not-allowed opacity-50",
                     )}
                   >
@@ -239,7 +258,7 @@ function AnswerBody({
               <button
                 type="button"
                 onClick={onContinue}
-                className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-muted-foreground transition-all hover:border-outbound/60 hover:text-foreground hover:shadow-xs cursor-pointer"
+                className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-outbound hover:text-outbound cursor-pointer"
               >
                 <CornerDownRight className="size-3.5 text-outbound" aria-hidden />
                 {t("Takip sorusu")}
@@ -276,7 +295,7 @@ function AnswerBody({
       )}
 
       {/* Sorgu bilgi şeridi: süre, satır sayısı, güvenlik denetimi */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-panel/50 px-3 py-1.5 font-mono text-[11px] text-muted-foreground backdrop-blur-sm">
+      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground tabular">
         <span className="flex items-center gap-1 text-local font-semibold">
           <Database className="size-3" />
           {t("Hesaplama: {n} ms", { n: formatInt(answer.result.ms) })}
@@ -687,17 +706,17 @@ function FormattedExecutiveText({ text }: { text: string }) {
 function SqlPeek({ sql }: { sql: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <details className="group rounded-xl border border-border/70 bg-panel/70 text-xs overflow-hidden">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2 font-mono text-muted-foreground select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
+    <details className="group -mx-4 -mb-4 border-t border-border/80 bg-muted/30 text-xs sm:-mx-5 sm:-mb-5">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium text-muted-foreground select-none hover:text-foreground sm:px-5 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-1.5">
           <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
           <Terminal className="size-3 text-outbound" />
-          <span>{t("Çalıştırılan SQL sorgusu")}</span>
+          <span>{t("Uygulanan hesaplama mantığını gör")}</span>
         </span>
         <span className="text-[10px] text-muted-foreground/70 uppercase">{t("denetlendi")}</span>
       </summary>
-      <div className="relative border-t border-border/60 bg-card/40 p-3">
-        <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground/90">{sql}</pre>
+      <div className="relative mx-4 mb-4 rounded-lg border border-border bg-card p-3 sm:mx-5">
+        <pre className="overflow-x-auto pr-20 font-mono text-[11px] leading-relaxed text-foreground/90">{sql}</pre>
         <button
           type="button"
           onClick={async () => {

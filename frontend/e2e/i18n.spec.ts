@@ -13,7 +13,7 @@ test("varsayılan dil İngilizce; cevap, sayı biçimi ve modele giden dil buna 
   await expect(page.getByRole("button", { name: "Switch to English" })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: /E-commerce sales/ }).click();
-  await page.getByRole("tab", { name: "Data Table" }).waitFor({ timeout: 45_000 });
+  await page.getByRole("button", { name: "Data Table", exact: true }).waitFor({ timeout: 45_000 });
 
   const card = await ask(page, "Revenue by city?");
   await expect(card.locator("[data-answer]")).toContainText("Highest ciro: İstanbul (21.5M, 43.1% of the total).");

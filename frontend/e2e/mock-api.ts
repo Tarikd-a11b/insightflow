@@ -74,13 +74,15 @@ export async function mockApi(
 export async function openDemo(page: Page, title = "E-ticaret satışları") {
   await page.goto("/");
   await page.getByRole("button", { name: new RegExp(title) }).click();
-  await page.getByRole("tab", { name: "Veri Tablosu" }).waitFor({ timeout: 45_000 });
+  // Soru kutusu her ekran genişliğinde görünür (menü telefonda kapalı başlar).
+  await page.locator("#question").waitFor({ timeout: 45_000 });
 }
 
 export async function ask(page: Page, question: string) {
   await page.locator("#question").fill(question);
   await page.keyboard.press("Enter");
-  const card = page.locator("article").filter({ hasText: question }).last();
+  // En yeni rapor listenin en üstündedir.
+  const card = page.locator("article").filter({ hasText: question }).first();
   await card.locator("[role=status]").first().waitFor({ state: "detached", timeout: 30_000 }).catch(() => {});
   return card;
 }

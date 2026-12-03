@@ -43,7 +43,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
   return (
     <div className="flex flex-col gap-5">
       {/* Dashboard Üst Başlık & Kontroller (Customizable Dashboard Header) */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-panel/70 p-4 sm:p-5 backdrop-blur-md shadow-xs">
+      <div className="flex flex-col gap-3 surface rounded-xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {isEditingTitle ? (
@@ -58,7 +58,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
               />
             ) : (
               <div className="group flex items-center gap-2">
-                <h2 className="text-xl font-bold font-heading text-foreground tracking-tight">{dashboardTitle}</h2>
+                <h2 className="text-base font-semibold text-foreground tracking-tight">{dashboardTitle}</h2>
                 <button
                   type="button"
                   onClick={() => setIsEditingTitle(true)}
@@ -157,12 +157,12 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
         {pins.map((pin) => (
           <li
             key={pin.id}
-            className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/70 bg-panel/90 p-4 sm:p-5 backdrop-blur-md transition-all shadow-xs animate-in fade-in"
+            className="flex min-w-0 flex-col gap-3 surface rounded-xl p-4 sm:p-5 animate-in fade-in"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1">
-                <h3 className="font-heading leading-snug font-semibold text-foreground text-base">{pin.question}</h3>
-                <p className="text-xs font-mono text-muted-foreground flex items-center gap-2">
+                <h3 className="leading-snug font-semibold text-foreground text-sm">{pin.question}</h3>
+                <p className="text-xs text-muted-foreground flex items-center gap-2">
                   <span className="font-medium text-foreground/80">{pin.datasetName}</span>
                   <span>&bull;</span>
                   <span>{dateFmt.format(pin.createdAt)}</span>
@@ -179,7 +179,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
               </button>
             </div>
 
-            {pin.answer && <p className="text-sm leading-relaxed font-medium text-foreground">{pin.answer}</p>}
+            {pin.answer && <p className="rounded-lg bg-outbound-soft/50 px-3 py-2 text-[13px] leading-relaxed text-foreground">{pin.answer}</p>}
 
             <ResultView result={pin.result} chart={pin.chart} chartHeight={pin.chart === "bar" ? undefined : layout === "stack" ? 280 : 230} tableClassName="max-h-64" />
 

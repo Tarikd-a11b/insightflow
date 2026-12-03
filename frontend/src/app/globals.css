@@ -6,9 +6,10 @@
 
 /*
  * InsightFlow Tasarım Dili:
- * Sinematik, derinlikli, modern karanlık/aydınlık SaaS paleti.
+ * Sakin kurumsal çalışma alanı: açık zemin, beyaz yüzeyler, tek mavi vurgu.
  * Yeşil (--local) = cihazda kalan güvenli veri.
- * İndigo (--outbound) = yapay zekâya giden şema metadatası.
+ * Mavi (--outbound) = yapay zekâya giden şema metadatası; ana eylem rengiyle aynı aile.
+ * Amber (--warn) = dikkat isteyen veri sağlığı bulguları.
  */
 
 @theme inline {
@@ -16,12 +17,14 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-data), ui-monospace, monospace;
-  --font-heading: var(--font-display), var(--font-body), sans-serif;
+  --font-heading: var(--font-body), sans-serif;
   --color-local: var(--local);
   --color-local-soft: var(--local-soft);
   --color-outbound: var(--outbound);
   --color-outbound-soft: var(--outbound-soft);
   --color-panel: var(--panel);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -46,14 +49,14 @@
 
 :root {
   --background: #f8fafc;
-  --panel: #f1f5f9;
+  --panel: #ffffff;
   --foreground: #0f172a;
   --card: #ffffff;
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
-  --primary: #0f172a;
-  --primary-foreground: #f8fafc;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
   --secondary: #e2e8f0;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
@@ -63,12 +66,14 @@
   --destructive: #ea580c;
   --border: #e2e8f0;
   --input: #cbd5e1;
-  --ring: #6366f1;
+  --ring: #2563eb;
   --local: #059669;
   --local-soft: #ecfdf5;
-  --outbound: #4f46e5;
-  --outbound-soft: #eef2ff;
-  --radius: 0.75rem;
+  --outbound: #2563eb;
+  --outbound-soft: #eff6ff;
+  --warn: #d97706;
+  --warn-soft: #fffbeb;
+  --radius: 0.5rem;
 }
 
 .dark {
@@ -79,8 +84,8 @@
   --card-foreground: #f1f5f9;
   --popover: #151e2e;
   --popover-foreground: #f1f5f9;
-  --primary: #f8fafc;
-  --primary-foreground: #090d16;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
   --secondary: #1e293b;
   --secondary-foreground: #f1f5f9;
   --muted: #1e293b;
@@ -90,11 +95,13 @@
   --destructive: #f97316;
   --border: #1e293b;
   --input: #334155;
-  --ring: #818cf8;
+  --ring: #3b82f6;
   --local: #10b981;
   --local-soft: #064e3b;
-  --outbound: #818cf8;
-  --outbound-soft: #1e1b4b;
+  --outbound: #60a5fa;
+  --outbound-soft: #172554;
+  --warn: #f59e0b;
+  --warn-soft: #451a03;
 }
 
 @layer base {
@@ -169,4 +176,39 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Çalışma alanı yüzeyleri: ince kenar + çok hafif gölge (taslaktaki card-surface). */
+@layer components {
+  .surface {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 12px rgb(15 23 42 / 0.03);
+  }
+  .surface-hover {
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  }
+  .surface-hover:hover {
+    border-color: var(--input);
+    box-shadow: 0 4px 12px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.04);
+    transform: translateY(-1px);
+  }
+  .menu-surface {
+    background-color: var(--popover);
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 28px -6px rgb(15 23 42 / 0.12), 0 4px 10px -2px rgb(15 23 42 / 0.05);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.dark .surface {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+/* İnce kaydırma çubuğu */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
 }

@@ -8,14 +8,14 @@ test("telefon genişliğinde sayfa yatay kaymaz; panel tam ekran açılır", asy
 
   await openDemo(page, "Gelir & gider");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // Dört sekmenin hepsi ekranda tam görünür (kesilmez).
-  const tabs = page.getByRole("tablist", { name: "Görünüm" }).getByRole("tab");
-  await expect(tabs).toHaveCount(4);
+  // Menü açılınca dört sayfanın hepsi ekranda tam görünür (kesilmez).
+  await page.getByRole("button", { name: "Menüyü aç/kapat" }).click();
   const width = page.viewportSize()?.width ?? 0;
-  for (const tab of await tabs.all()) {
-    const b = await tab.boundingBox();
+  for (const name of ["Soru & Analiz", "Pano", "Veri Tablosu", "Sütunlar & Veri Sağlığı"]) {
+    const b = await page.getByRole("button", { name, exact: true }).boundingBox();
     expect(b && b.x >= 0 && b.x + b.width <= width).toBe(true);
   }
+  await page.keyboard.press("Escape");
 
   await page.locator("[data-ledger]").click();
   const dialog = page.locator("dialog[open]");
@@ -24,7 +24,7 @@ test("telefon genişliğinde sayfa yatay kaymaz; panel tam ekran açılır", asy
   expect(box?.width).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) - 1);
 });
 
-test("telefonda cevaplar ve soru kutusu ekranda; veri paneli düğmeyle açılır, öneri sorulunca kapanır", async ({ page }) => {
+test("telefonda soru kutusu ekranda; menü düğmeyle açılır, sayfa seçilince kapanır; öneriden gelen cevap görünür", async ({ page }) => {
   const api = await mockApi(page);
   api.queue("/sql", sqlOk("SELECT departman, SUM(tutar_try) AS toplam FROM data GROUP BY 1 ORDER BY 2 DESC", "bar"));
   await page.goto("/");
@@ -35,17 +35,22 @@ test("telefonda cevaplar ve soru kutusu ekranda; veri paneli düğmeyle açılı
   const main = await page.locator("main").boundingBox();
   expect(main && main.y < height && main.height > height / 2).toBe(true);
   await expect(page.locator("#question")).toBeInViewport();
-  await expect(page.getByRole("complementary", { name: "Veri ve öneriler" })).toBeHidden();
+  const side = page.getByRole("complementary", { name: "Gezinme" });
+  await expect(side).toBeHidden();
 
-  await page.getByRole("button", { name: "Veri ve öneriler panelini aç" }).click();
-  const side = page.getByRole("complementary", { name: "Veri ve öneriler" });
+  await page.getByRole("button", { name: "Menüyü aç/kapat" }).click();
   await expect(side).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(side).toBeHidden();
 
-  await page.getByRole("button", { name: "Veri ve öneriler panelini aç" }).click();
-  await side.getByRole("region", { name: /Önerilen Sorular/i }).getByRole("button").first().click();
+  await page.getByRole("button", { name: "Menüyü aç/kapat" }).click();
+  await side.getByRole("button", { name: "Veri Tablosu", exact: true }).click();
   await expect(side).toBeHidden();
-  const card = page.locator("article").last();
+  await expect(page.locator("table tbody tr").first()).toBeVisible();
+  await page.getByRole("button", { name: "Menüyü aç/kapat" }).click();
+  await side.getByRole("button", { name: "Soru & Analiz", exact: true }).click();
+
+  await page.getByRole("region", { name: "Önerilen Sorular" }).getByRole("button").first().click();
+  const card = page.locator("article").first();
   await expect(card.locator("[data-chart] svg")).toBeInViewport({ timeout: 30_000 });
 });

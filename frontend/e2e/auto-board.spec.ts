@@ -5,7 +5,7 @@ test("otomatik pano: model çağrısı yok, cümleler sonuçtan hesaplanır, haz
   const api = await mockApi(page);
   await openDemo(page);
   await page.getByRole("button", { name: /Otomatik pano/ }).first().click();
-  const board = page.getByRole("tab", { name: /Panom/ });
+  const board = page.getByRole("button", { name: "Pano", exact: true });
   await expect(board).toContainText("4");
 
   const titles = page.locator("h3");

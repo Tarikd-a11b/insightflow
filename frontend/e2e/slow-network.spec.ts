@@ -20,5 +20,5 @@ test("yavaş bağlantıda motor indirme ilerlemesi gösterilir ve artar", async 
   await expect.poll(async () => Number(await bar.getAttribute("aria-valuenow")), { timeout: 30_000 }).toBeGreaterThan(first);
 
   // İndirme bitince normal akış sürer.
-  await page.getByRole("tab", { name: "Veri Tablosu" }).waitFor({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Veri Tablosu", exact: true }).waitFor({ timeout: 120_000 });
 });

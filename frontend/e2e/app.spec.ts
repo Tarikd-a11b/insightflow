@@ -19,9 +19,10 @@ test.describe("veri çekirdeği", () => {
 
     await expect(ledger(page)).toContainText("26.403 satır");
     await expect(ledger(page)).toContainText("hiçbir şey");
-    await expect(page.getByRole("heading", { name: "Şema ve Sütun Profili" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Aylara göre toplam_tutar nasıl değişti?" })).toBeVisible();
-    await page.getByRole("tab", { name: "Veri Tablosu" }).click();
+    await page.getByRole("button", { name: "Sütunlar & Veri Sağlığı", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Şema ve Sütun Profili" })).toBeVisible();
+    await page.getByRole("button", { name: "Veri Tablosu", exact: true }).click();
     await expect(page.locator("table tbody tr")).toHaveCount(100);
   });
 
@@ -33,7 +34,8 @@ test.describe("veri çekirdeği", () => {
       mimeType: "text/csv",
       buffer: Buffer.from("tarih;bolge;tutar\n2025-01-03;Ege;1250,5\n2025-01-04;Marmara;980\n", "utf-8"),
     });
-    await page.getByRole("tab", { name: "Veri Tablosu" }).waitFor({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Veri Tablosu", exact: true }).waitFor({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Sütunlar & Veri Sağlığı", exact: true }).click();
     const tutar = page.locator("section[aria-labelledby=schema-heading] li").filter({ has: page.locator('[title="tutar"]') });
     await expect(tutar).toContainText("double");
     await expect(tutar).toContainText("980 → 1.250,5");
@@ -111,15 +113,18 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
     const api = await mockApi(page);
     await page.goto("/");
     await page.getByRole("button", { name: /Siparişler \+ müşteriler/ }).click();
-    await page.getByRole("tab", { name: "Veri Tablosu" }).waitFor({ timeout: 45_000 });
+    await page.getByRole("button", { name: "Veri Tablosu", exact: true }).waitFor({ timeout: 45_000 });
 
     // Tablolar ve tarayıcıda hesaplanan ilişki
+    const columnsPage = () => page.getByRole("button", { name: "Sütunlar & Veri Sağlığı", exact: true }).click();
+    await columnsPage();
     const tables = page.getByRole("listbox", { name: "Şeması gösterilecek tablo" });
     await expect(tables.getByRole("option")).toHaveCount(2);
     await expect(page.locator("[data-relationship]")).toContainText("data.musteri_id ↔ musteriler.musteri_id");
     await expect(page.locator("[data-relationship]")).toContainText("%87 eşleşme");
     await expect(page.locator("header").first()).toContainText("+1 tablo");
     await expect(page.locator("[data-ledger]")).toContainText("15.030 satır");
+    await page.getByRole("button", { name: "Soru & Analiz", exact: true }).click();
     await expect(page.getByRole("button", { name: /^musteriler tablosundaki .* bazında toplam tutar nedir\?$/ })).toBeVisible();
 
     // Birleştirmeli soru: SQL tarayıcıdaki DuckDB'de gerçekten JOIN olarak koşar.
@@ -144,10 +149,12 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
     await expect(page.locator("[data-ledger]")).toContainText("11 sütun adı"); // 6 (siparisler) + 5 (musteriler)
 
     // Tablo seçimi önizlemeyi ve şemayı değiştirir.
+    await columnsPage();
     await tables.getByRole("option", { name: /musteriler/ }).click();
-    await page.getByRole("tab", { name: "Veri Tablosu" }).click();
-    await expect(page.locator("main")).toContainText("musteriler • ilk 100 / 1.500 satır");
     await expect(page.locator("section[aria-labelledby=schema-heading]")).toContainText("yas_grubu");
+    await page.getByRole("button", { name: "Veri Tablosu", exact: true }).click();
+    await expect(page.locator("main")).toContainText("musteriler • ilk 100 / 1.500 satır");
+    await columnsPage();
 
     // Dosya eklenir ve çıkarılır (motor tüm dosyalarla yeniden kurulur, kilit yeniden uygulanır).
     await page.locator("input[data-add-table]").setInputFiles({
@@ -305,7 +312,7 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
 
     await page.locator("#question").fill("Toplam gider nedir?");
     await page.keyboard.press("Enter");
-    const card = page.locator("article").last();
+    const card = page.locator("article").first();
     await expect(card).toContainText("hazır olunca soru gönderilecek");
     await page.waitForTimeout(1_000);
     expect(sqlRequests).toHaveLength(0);
@@ -325,7 +332,7 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
 
     await page.locator("#question").fill("Kaç işlem var?");
     await page.keyboard.press("Enter");
-    const card = page.locator("article").last();
+    const card = page.locator("article").first();
     await expect(card).toContainText("hazır olunca soru gönderilecek");
     expect(api.bodies("/sql")).toHaveLength(0);
 
@@ -367,7 +374,7 @@ test.describe("şeffaflık, özet ve pano", () => {
     await openDemo(page);
     const card = await ask(page, "Kategori cirosu?");
     await card.getByRole("button", { name: "Panoya sabitle" }).click();
-    const boardTab = page.getByRole("tab", { name: /Panom/ });
+    const boardTab = page.getByRole("button", { name: "Pano", exact: true });
     await expect(boardTab).toBeVisible();
     await expect(boardTab).toContainText("1");
 
@@ -396,12 +403,12 @@ test.describe("şeffaflık, özet ve pano", () => {
       await expect(card.getByRole("button", { name: "Panodan kaldır" })).toBeVisible();
     }
     // Özet sabitlemeden sonra çıkarılsa da panodaki kayda işlenmeli.
-    const first = page.locator("article").first();
+    const first = page.locator("article").filter({ hasText: "Kategori bazında iade oranı?" });
     await first.getByRole("button", { name: "Yönetici özeti çıkar" }).click();
     await first.getByRole("button", { name: "Gönder ve özetle" }).click();
     await expect(first.locator("blockquote")).toContainText("Giyim");
 
-    const boardTab = page.getByRole("tab", { name: /Panom/ });
+    const boardTab = page.getByRole("button", { name: "Pano", exact: true });
     await expect(boardTab).toContainText("3");
     await boardTab.click();
     await expect(page.getByText("Giyim %14 ile en yüksek")).toBeVisible();
@@ -522,7 +529,7 @@ test.describe("veri sağlığı (tarayıcıda tarama ve tek tık düzeltme)", ()
     page.on("request", (req) => /\/api\/(sql|repair|summary)/.test(req.url()) && apiCalls.push(req.url()));
     await page.locator("input[type=file]").setInputFiles({ name: "kirli.csv", mimeType: "text/csv", buffer: Buffer.from(DIRTY, "utf-8") });
 
-    const tab = page.getByRole("tab", { name: /Veri Sağlığı/ });
+    const tab = page.getByRole("button", { name: "Sütunlar & Veri Sağlığı", exact: true });
     await expect(tab).toContainText("4", { timeout: 45_000 }); // tekrar, yazım, N/A, metin sayı
     await tab.click();
     const panel = page.getByRole("region", { name: "Veri sağlığı" });
@@ -543,7 +550,7 @@ test.describe("veri sağlığı (tarayıcıda tarama ve tek tık düzeltme)", ()
 
     // Soru temiz şemayla gider: tutar artık sayı. Değerler yine gönderilmez.
     api.queue("/sql", sqlOk("SELECT sehir, SUM(tutar) AS toplam FROM data GROUP BY 1 ORDER BY 2 DESC", "table"));
-    await page.getByRole("tab", { name: /Sohbet/ }).click();
+    await page.getByRole("button", { name: "Soru & Analiz", exact: true }).click();
     const card = await ask(page, "Şehirlere göre toplam tutar?");
     await expect(card).toContainText("3 satır");
     const [body] = api.bodies("/sql");

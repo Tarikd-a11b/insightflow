@@ -9,8 +9,8 @@ export type PlotSpec = Exclude<ChartSpec, { kind: "kpi" } | { kind: "table" }>;
  * FinTech & Modern AI standardı (Cyber Indigo, Cyan, Emerald, Amber, Electric Coral, Violet, Azure)
  */
 export const PALETTE = {
-  light: ["#4f46e5", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#2563eb"],
-  dark: ["#818cf8", "#22d3ee", "#34d399", "#fbbf24", "#f472b6", "#a78bfa", "#60a5fa"],
+  light: ["#2563eb", "#0891b2", "#059669", "#d97706", "#db2777", "#7c3aed", "#64748b"],
+  dark: ["#60a5fa", "#22d3ee", "#34d399", "#fbbf24", "#f472b6", "#a78bfa", "#94a3b8"],
 };
 
 /** Grafiğin ekrandan ya da rapordan bağımsız çizilebilmesi için gereken tüm görsel değerler. */

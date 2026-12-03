@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowLeft, ArrowUp, BookOpen, Compass, CornerDownRight, Database, LayoutTemplate, Loader2, PanelLeft, RefreshCw, ShieldCheck, Sparkles, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BarChart2, BookOpen, ChevronDown, Columns3, Compass, CornerDownRight, FileSpreadsheet, LayoutDashboard, LayoutTemplate, Loader2, MessageSquareText, PanelLeft, RefreshCw, Search, ShieldCheck, Sparkles, Square, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, checkHealth, toColumnPayload, type HistoryItem, type SchemaPayload } from "@/lib/api";
+import { ApiError, checkHealth, toColumnPayload, type ChartKind, type HistoryItem, type SchemaPayload } from "@/lib/api";
 import { ask } from "@/lib/ask";
 import { generateAutoDashboard } from "@/lib/dashboard-generator";
 import { demoGlossary } from "@/lib/demo";
@@ -17,6 +17,8 @@ import { watchHealth, type HealthState } from "@/lib/health-watch";
 import { outboundLog, totals } from "@/lib/outbound-log";
 import { cn } from "@/lib/utils";
 import { AnswerCard, type Turn } from "./answer-card";
+import { ColumnDrawer } from "./column-drawer";
+import { CommandPalette, type Command } from "./command-palette";
 import type { WhyContext } from "./why-panel";
 import { DatasetPicker } from "./dataset-picker";
 import { GlossaryDialog } from "./glossary-dialog";
@@ -35,7 +37,8 @@ import { useDataset } from "./use-dataset";
 import { t } from "@/lib/i18n";
 import { rich } from "@/lib/i18n-rich";
 
-type View = "answers" | "board" | "preview" | "health";
+type View = "answers" | "board" | "preview" | "columns";
+type ChartPref = "auto" | Extract<ChartKind, "bar" | "line" | "donut" | "table">;
 /** Takip bağlamı: son yanıt (varsayılan), belirli bir kart ya da bağlamsız. */
 type ContextChoice = { mode: "auto" } | { mode: "none" } | { mode: "turn"; id: number };
 
@@ -64,6 +67,11 @@ export function Workspace() {
   const [exploring, setExploring] = useState(false);
   const [generatingDashboard, setGeneratingDashboard] = useState(false);
   const [selectedTable, setSelectedTable] = useState(PRIMARY_TABLE);
+  /** Geniş ekranda kenar çubuğu gizlenebilir; telefonda sideOpen ile tam ekran açılır. */
+  const [sideCollapsed, setSideCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [chartPref, setChartPref] = useState<ChartPref>("auto");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -123,6 +131,16 @@ export function Workspace() {
   const healthFixes = shownTable ? (ready?.fixes[shownTable.table] ?? []) : [];
   const datasetLabel = ready ? ready.profile.name + (extraTables.length ? ` + ${extraTables.map((t) => t.table).join(", ")}` : "") : "";
   const busy = turns.some((t) => t.outcome === null);
+  // En yeni rapor en üstte; aynı anda gelen keşif kartları kendi sırasını korur.
+  const orderedTurns = useMemo(() => {
+    const groups: Turn[][] = [];
+    for (const turn of turns) {
+      const last = groups.at(-1);
+      if (last && turn.batch !== undefined && last[0].batch === turn.batch) last.push(turn);
+      else groups.push([turn]);
+    }
+    return groups.reverse().flat();
+  }, [turns]);
   const contextTurns: ContextTurn[] = useMemo(
     () => turns.map((t) => ({ id: t.id, question: t.question, parentId: t.parentId, sql: t.outcome?.kind === "answer" ? t.outcome.sql : undefined })),
     [turns],
@@ -137,6 +155,17 @@ export function Workspace() {
   // Soru çubuğundaki iddia yazılan soruya göre güncellenir: yalnızca soruda geçen terimler gider.
   const questionTerms = relevantGlossary(glossary, question, buildHistory(contextTurns, contextId)).length;
 
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     if (!sideOpen) return;
@@ -176,9 +205,14 @@ export function Workspace() {
     return () => stopHealthRef.current?.();
   }, [refreshHealth]);
 
+  // En yeni rapor en üstte: yeni soru gelince rapor listesinin başına kaydır.
+  // Bekleyen kart kısa olduğundan sayfa ilk seferde sona dek kayamayabilir; cevap gelince bir kez daha hizalanır.
+  const newestAnswered = turns.at(-1)?.outcome != null;
   useEffect(() => {
-    threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [turns.length]);
+    if (!turns.length) return;
+    const id = requestAnimationFrame(() => threadEndRef.current?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(id);
+  }, [turns.length, newestAnswered]);
 
   function closeDataset() {
     abortRef.current?.abort();
@@ -192,6 +226,7 @@ export function Workspace() {
     setSharedValues({});
     setContextChoice({ mode: "auto" });
     setSelectedTable(PRIMARY_TABLE);
+    setDrawerOpen(false);
     void reset();
   }
 
@@ -228,7 +263,8 @@ export function Workspace() {
   }
 
   function submit(text: string) {
-    const q = text.trim();
+    // @sütun etiketleri yalnızca yazarken yardımcı; modele sütunun düz adı gider.
+    const q = text.replace(/@([^\s@]+)/g, "$1").trim();
     if (q.length < 2 || busy || !ready || !engine.current || inputLocked) return;
 
     const id = nextId.current++;
@@ -241,7 +277,8 @@ export function Workspace() {
     };
     const waking = healthRef.current === "waking";
     const parentId = history.length ? (contextId ?? undefined) : undefined;
-    setTurns((all) => [...all, { id, question: q, parentId, step: { kind: waking ? "waiting" : "writing" }, outcome: null }]);
+    const preferredChart = chartPref === "auto" ? undefined : chartPref;
+    setTurns((all) => [...all, { id, question: q, parentId, preferredChart, step: { kind: waking ? "waiting" : "writing" }, outcome: null }]);
     setSideOpen(false);
     setQuestion("");
     setView("answers");
@@ -263,8 +300,10 @@ export function Workspace() {
     try {
       const insights = await runExplore(current, ready.profile);
       if (engine.current !== current) return;
+      const batch = nextId.current;
       const newTurns: Turn[] = insights.map((insight) => ({
         id: nextId.current++,
+        batch,
         question: insight.title,
         origin: "explore",
         step: null,
@@ -305,68 +344,127 @@ export function Workspace() {
     inputRef.current?.focus();
   }
 
+  const isDesktop = () => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
+  function toggleSide() {
+    if (isDesktop()) setSideCollapsed((c) => !c);
+    else setSideOpen((o) => !o);
+  }
+  function go(next: View) {
+    setView(next);
+    setSideOpen(false);
+  }
+  function insertColumn(name: string) {
+    setView("answers");
+    setQuestion((q) => `${q}${q && !q.endsWith(" ") ? " " : ""}@${name} `);
+    setDrawerOpen(false);
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  }
+
+  const logo = (
+    <button
+      type="button"
+      onClick={closeDataset}
+      className="flex shrink-0 items-center gap-2 rounded-md transition-opacity hover:opacity-85"
+      aria-label={t("InsightFlow, başa dön")}
+    >
+      <span className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground shadow-xs" aria-hidden>
+        <svg className="size-3.5" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="9" width="3" height="5" rx="0.75" fill="currentColor" />
+          <rect x="6.5" y="5" width="3" height="9" rx="0.75" fill="currentColor" />
+          <rect x="11" y="2" width="3" height="12" rx="0.75" fill="currentColor" />
+        </svg>
+      </span>
+      <span className="hidden text-[15px] font-semibold tracking-tight text-foreground sm:inline">InsightFlow</span>
+    </button>
+  );
+
   const header = (
-    <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-border/75 bg-panel/85 px-4 sm:px-6 py-2.5 backdrop-blur-2xl transition-all">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={closeDataset}
-          className="group flex items-center gap-2 font-heading text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-90"
-          aria-label={t("InsightFlow, başa dön")}
-        >
-          <div className="size-2 rounded-full bg-local animate-pulse" />
-          <span>Insight<span className="text-local">Flow</span></span>
-        </button>
-
-        {ready && (
-          <div className="flex min-w-0 items-center gap-2 rounded-xl border border-border/75 bg-card/80 px-3 py-1 text-xs shadow-sm backdrop-blur-md">
-            <Database className="size-3.5 text-local" />
-            <span className="truncate font-semibold text-foreground max-w-[140px] sm:max-w-[200px]">{ready.profile.name}</span>
-            {extraTables.length > 0 && (
-              <span className="shrink-0 rounded-md bg-local-soft px-1.5 py-0.2 font-mono text-[10px] font-semibold text-local border border-local/20">
-                {t("+{n} tablo", { n: extraTables.length })}
-              </span>
-            )}
-            <span className="hidden font-mono text-[11px] text-muted-foreground md:inline">
-              • {t("{n} sütun", { n: formatInt(totalColumns) })} • {formatBytes(ready.sizeBytes)}
-            </span>
-            <button
-              type="button"
-              onClick={closeDataset}
-              className="grid size-5 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors ml-1"
-              title={t("Veri setini kapat ve ana ekrana dön")}
-            >
-              <X className="size-3" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2">
-        {/* Üstte Parlayan AI Dashboard Butonu */}
+    <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4">
+      <div className="flex min-w-0 items-center gap-2.5">
         {ready && (
           <button
             type="button"
-            onClick={() => void triggerAutoDashboard()}
-            disabled={generatingDashboard}
-            className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-outbound/35 bg-outbound-soft/70 px-3.5 py-1.5 text-xs font-semibold text-outbound shadow-sm backdrop-blur-md transition-all hover:border-outbound hover:bg-outbound-soft hover:shadow-md active:scale-95 disabled:opacity-60 cursor-pointer"
+            onClick={toggleSide}
+            aria-expanded={sideOpen}
+            aria-controls="workspace-side"
+            aria-label={t("Menüyü aç/kapat")}
+            className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            {generatingDashboard ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-            <span>{generatingDashboard ? t("Pano hazırlanıyor…") : t("✨ Otomatik pano hazırla")}</span>
+            <PanelLeft className="size-4" aria-hidden />
           </button>
         )}
+        {logo}
 
+        {ready && (
+          <>
+            <span className="hidden h-4 w-px bg-border sm:block" aria-hidden />
+            <div className="hidden min-w-0 items-center gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1.5 text-xs font-medium text-foreground sm:flex">
+              <FileSpreadsheet className="size-3.5 shrink-0 text-outbound" aria-hidden />
+              <span className="max-w-[110px] truncate sm:max-w-[220px]" title={ready.profile.name}>{ready.profile.name}</span>
+              {extraTables.length > 0 && (
+                <span className="shrink-0 rounded bg-outbound-soft px-1.5 font-mono text-[10px] font-semibold text-outbound">
+                  {t("+{n} tablo", { n: extraTables.length })}
+                </span>
+              )}
+              <span className="hidden text-[11px] text-muted-foreground tabular lg:inline">
+                • {t("{n} sütun", { n: formatInt(totalColumns) })} • {formatBytes(ready.sizeBytes)}
+              </span>
+              <button
+                type="button"
+                onClick={closeDataset}
+                className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                title={t("Veri setini kapat ve ana ekrana dön")}
+                aria-label={t("Veri setini kapat ve ana ekrana dön")}
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {ready && (
+        <div className="mx-2 hidden max-w-xs flex-1 md:flex">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex w-full items-center justify-between rounded-md border border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-input hover:bg-muted"
+          >
+            <span className="flex items-center gap-2">
+              <Search className="size-3.5" aria-hidden />
+              {t("Hızlı komut ara…")}
+            </span>
+            <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium">Ctrl K</kbd>
+          </button>
+        </div>
+      )}
+
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {ready && (
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label={t("Hızlı komut")}
+            className="grid size-8 place-items-center rounded-md border border-border text-muted-foreground hover:bg-muted md:hidden"
+          >
+            <Search className="size-4" aria-hidden />
+          </button>
+        )}
         <PrivacyLedger rowCount={totalRows} sent={sent} onOpen={() => setPanelOpen(true)} />
         {ready && (
           <button
             type="button"
-            onClick={() => setSideOpen((o) => !o)}
-            aria-expanded={sideOpen}
-            aria-controls="workspace-side"
-            aria-label={t("Veri ve öneriler panelini aç")}
-            className="grid size-8 place-items-center rounded-lg border border-border/70 bg-card text-foreground transition-colors hover:bg-muted lg:hidden cursor-pointer"
+            onClick={() => setDrawerOpen((o) => !o)}
+            aria-expanded={drawerOpen}
+            aria-label={t("Sütunlar")}
+            className={cn(
+              "hidden items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors sm:flex",
+              drawerOpen ? "border-outbound/50 bg-outbound-soft text-outbound" : "border-border bg-card text-foreground hover:bg-muted",
+            )}
           >
-            <PanelLeft className="size-4" aria-hidden />
+            <Columns3 className="size-3.5 text-muted-foreground" aria-hidden />
+            <span className="hidden lg:inline">{t("Sütunlar")}</span>
+            <span className="rounded bg-muted px-1.5 font-mono text-[11px] text-muted-foreground">{totalColumns}</span>
           </button>
         )}
         <LangToggle />
@@ -390,12 +488,12 @@ export function Workspace() {
                 <button
                   type="button"
                   onClick={() => setBoardOnly(false)}
-                  className="flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors shadow-sm cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-xs transition-colors hover:text-foreground"
                 >
                   <ArrowLeft className="size-3.5" aria-hidden />
                   {t("Geri Dön")}
                 </button>
-                <h1 className="font-heading text-2xl font-bold">{t("Sabitlenen Analiz Panosu")}</h1>
+                <h1 className="text-xl font-semibold">{t("Sabitlenen Analiz Panosu")}</h1>
               </div>
               <Pinboard pins={pins} unavailable={pinsUnavailable} />
             </div>
@@ -415,407 +513,532 @@ export function Workspace() {
     );
   }
 
-  // Telefonda dört sekme tam adlarıyla sığmıyor; dar ekranda kısa ad gösterilir.
-  const tabs: [View, string, string, string][] = [
-    ["answers", t("Sohbet & Analiz"), t("Sohbet"), `${turns.length}`],
-    ["preview", t("Veri Tablosu"), t("Tablo"), `${formatInt(shownTable?.rowCount ?? ready.profile.rowCount)}`],
-    ["board", t("Panom"), t("Pano"), `${pins?.length ?? 0}`],
-    ["health", t("Veri Sağlığı"), t("Sağlık"), `${openFixCount(dataHealth, healthFixes)}`],
+  const openFixes = openFixCount(dataHealth, healthFixes);
+  const previewResult = ready.previews[shownTable?.table ?? PRIMARY_TABLE] ?? ready.preview;
+  const timeColumn = ready.profile.columns.find((c) => c.kind === "temporal" && c.min && c.max);
+  const timeRange = timeColumn ? `${timeColumn.min!.slice(0, 10)} – ${timeColumn.max!.slice(0, 10)}` : null;
+
+  const navGroups: { title: string; items: { key: View; label: string; icon: typeof Compass; badge?: string; warn?: boolean }[] }[] = [
+    {
+      title: t("Çalışma alanı"),
+      items: [
+        { key: "answers", label: t("Soru & Analiz"), icon: MessageSquareText, badge: turns.length ? `${turns.length}` : undefined },
+        { key: "board", label: t("Pano"), icon: LayoutDashboard, badge: pins?.length ? `${pins.length}` : undefined },
+        { key: "preview", label: t("Veri Tablosu"), icon: Table2, badge: formatInt(shownTable?.rowCount ?? ready.profile.rowCount) },
+      ],
+    },
+    {
+      title: t("Veri yönetimi"),
+      items: [{ key: "columns", label: t("Sütunlar & Veri Sağlığı"), icon: ShieldCheck, badge: openFixes ? `${openFixes}` : undefined, warn: openFixes > 0 }],
+    },
+  ];
+
+  const commands: Command[] = [
+    { id: "go-answers", group: t("Sayfalar"), label: t("Soru & Analiz"), run: () => go("answers") },
+    { id: "go-board", group: t("Sayfalar"), label: t("Pano"), run: () => go("board") },
+    { id: "go-preview", group: t("Sayfalar"), label: t("Veri Tablosu"), run: () => go("preview") },
+    { id: "go-columns", group: t("Sayfalar"), label: t("Sütunlar & Veri Sağlığı"), run: () => go("columns") },
+    { id: "auto-board", group: t("Eylemler"), label: t("Otomatik pano hazırla"), hint: t("model yok"), run: () => void triggerAutoDashboard() },
+    { id: "explore", group: t("Eylemler"), label: t("Veriyi otomatik keşfet"), hint: t("model yok"), run: () => void explore() },
+    { id: "drawer", group: t("Eylemler"), label: t("Sütun çekmecesini aç"), run: () => setDrawerOpen(true) },
+    { id: "glossary", group: t("Eylemler"), label: t("Sözlüğü aç"), run: () => setGlossaryOpen(true) },
+    { id: "values", group: t("Eylemler"), label: t("Örnek değer paylaş"), run: () => setValuesDialogOpen(true) },
+    { id: "outbound", group: t("Eylemler"), label: t("Modele gidenleri gör"), run: () => setPanelOpen(true) },
+    ...suggestions.map((q, i) => ({ id: `q-${i}`, group: t("Önerilen sorular"), label: q, hint: t("sor"), run: () => submit(q) })),
+  ];
+
+  const chartPrefs: [ChartPref, string][] = [
+    ["auto", t("Otomatik")],
+    ["line", t("Çizgi grafik")],
+    ["bar", t("Sütun grafik")],
+    ["donut", t("Pasta grafik")],
+    ["table", t("Tablo")],
   ];
 
   return (
-    <div className="flex h-screen flex-col bg-background overflow-hidden selection:bg-outbound/20">
+    <div className="flex h-screen flex-col overflow-hidden bg-background selection:bg-outbound/20">
       {header}
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row overflow-hidden">
-        {/* Sol Sidebar (Denetim & Hızlı Eylemler Paneli) */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {/* Telefonda menü açıkken arka planı karart */}
+        {sideOpen && <div className="fixed inset-0 top-14 z-40 bg-slate-900/30 md:hidden" onClick={() => setSideOpen(false)} aria-hidden />}
+
         <aside
           id="workspace-side"
-          aria-label={t("Veri ve öneriler")}
+          aria-label={t("Gezinme")}
           className={cn(
-            "flex-col gap-5 p-4 lg:static lg:z-auto lg:flex lg:w-[22rem] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-border/70 lg:bg-panel/50 lg:backdrop-blur-md",
-            // Telefonda ana alanın (cevaplar + soru kutusu) yerini almasın diye tam ekran panel; düğmeyle açılır.
-            sideOpen ? "fixed inset-0 z-50 flex overflow-y-auto bg-background" : "hidden",
+            "flex w-[232px] shrink-0 flex-col justify-between border-r border-border bg-card",
+            sideOpen ? "fixed inset-y-0 top-14 left-0 z-50 flex shadow-xl" : "hidden",
+            !sideCollapsed && "md:static md:z-auto md:flex md:shadow-none",
           )}
         >
-          <div className="flex items-center justify-between lg:hidden">
-            <p className="font-heading text-sm font-semibold text-foreground">{t("Veri ve öneriler")}</p>
-            <button
-              type="button"
-              onClick={() => setSideOpen(false)}
-              aria-label={t("Paneli kapat")}
-              className="grid size-8 place-items-center rounded-lg border border-border/70 bg-card text-foreground hover:bg-muted cursor-pointer"
-            >
-              <X className="size-4" aria-hidden />
-            </button>
-          </div>
-          
-          {/* ✨ AI Dashboard Hazırla Butonu (Sidebar) */}
-          <button
-            type="button"
-            onClick={() => void triggerAutoDashboard()}
-            disabled={generatingDashboard}
-            className="group relative flex items-center gap-3 rounded-2xl border border-outbound/40 bg-outbound-soft/70 p-3.5 text-left transition-all hover:border-outbound hover:bg-outbound-soft hover:shadow-lg disabled:opacity-60 cursor-pointer shadow-sm"
-          >
-            <div className="grid size-9 place-items-center rounded-xl bg-outbound text-primary-foreground shadow-sm">
-              {generatingDashboard ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <LayoutTemplate className="size-5" aria-hidden />}
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="font-heading text-sm font-bold text-foreground group-hover:text-outbound transition-colors">
-                {generatingDashboard ? t("Oluşturuluyor…") : t("✨ Otomatik pano hazırla")}
-              </span>
-              <span className="text-[11px] text-muted-foreground">{t("Model kullanmadan, verine göre 4 grafik")}</span>
-            </div>
-          </button>
+          <div className="flex flex-col gap-5 overflow-y-auto p-3">
+            {navGroups.map((g) => (
+              <nav key={g.title} aria-label={g.title}>
+                <p className="mb-1.5 px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{g.title}</p>
+                <div className="flex flex-col gap-0.5">
+                  {g.items.map((it) => (
+                    <button
+                      key={it.key}
+                      type="button"
+                      aria-label={it.label}
+                      aria-current={view === it.key ? "page" : undefined}
+                      onClick={() => go(it.key)}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
+                        view === it.key ? "bg-outbound-soft text-outbound" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <it.icon className="size-4 shrink-0" aria-hidden />
+                        <span className="truncate">{it.label}</span>
+                      </span>
+                      {it.badge && (
+                        <span
+                          className={cn(
+                            "shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] tabular",
+                            it.warn ? "bg-warn-soft font-medium text-warn" : "text-muted-foreground",
+                          )}
+                        >
+                          {it.badge}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </nav>
+            ))}
 
-          {/* Keşfet Butonu */}
-          <button
-            type="button"
-            onClick={() => void explore()}
-            disabled={exploring}
-            className="group relative flex items-center gap-3 rounded-2xl border border-local/40 bg-local-soft/60 p-3 text-left transition-all hover:border-local hover:bg-local-soft/90 hover:shadow-md disabled:opacity-60 cursor-pointer"
-          >
-            <div className="grid size-8 place-items-center rounded-lg bg-local/15 text-local">
-              {exploring ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Compass className="size-4" aria-hidden />}
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="font-heading text-xs font-semibold text-foreground group-hover:text-local transition-colors">
-                {exploring ? t("Analiz Ediliyor…") : t("Veriyi Otomatik Keşfet")}
-              </span>
-              <span className="text-[10px] text-muted-foreground">{t("Kural tabanlı hazır içgörüler")}</span>
-            </div>
-          </button>
-
-          {/* Hızlı Örnek Sorular */}
-          <section aria-labelledby="questions-heading" className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between">
-              <h2 id="questions-heading" className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5 font-mono">
-                <Sparkles className="size-3 text-outbound" />
-                {t("Önerilen Sorular")}
-              </h2>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              {suggestions.map((q) => (
+            <div>
+              <p className="mb-1.5 px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{t("Hızlı eylemler")}</p>
+              <div className="flex flex-col gap-0.5">
                 <button
-                  key={q}
                   type="button"
-                  disabled={busy || inputLocked}
-                  onClick={() => void submit(q)}
-                  className="rounded-xl border border-border/70 bg-card/65 px-3 py-2 text-left text-xs font-medium text-foreground/90 transition-all hover:border-foreground/30 hover:bg-card hover:shadow-xs hover:translate-x-0.5 disabled:opacity-50 cursor-pointer"
+                  onClick={() => void triggerAutoDashboard()}
+                  disabled={generatingDashboard}
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
                 >
-                  {q}
+                  {generatingDashboard ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <LayoutTemplate className="size-4" aria-hidden />}
+                  {generatingDashboard ? t("Pano hazırlanıyor…") : t("Otomatik pano hazırla")}
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => void explore()}
+                  disabled={exploring}
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+                >
+                  {exploring ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Compass className="size-4" aria-hidden />}
+                  {exploring ? t("Analiz Ediliyor…") : t("Veriyi Otomatik Keşfet")}
+                </button>
+              </div>
             </div>
-          </section>
+          </div>
 
-          {/* Tablo & Şema İnceleme */}
-          <div className="flex flex-col gap-4 border-t border-border/60 pt-4">
-            <TablesPanel
-              tables={ready.tables}
-              relationships={ready.relationships}
-              selected={shownTable?.table ?? PRIMARY_TABLE}
-              onSelect={setSelectedTable}
-              onAddFiles={(files) => void addFiles(files)}
-              onRemove={(table) => {
-                if (selectedTable === table) setSelectedTable(PRIMARY_TABLE);
-                setSharedValues((s) => Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith(`${table}.`))));
-                void removeTable(table);
-              }}
-              reloading={ready.reloading}
-              error={ready.addError}
-            />
-            <SchemaPanel profile={shownTable ?? ready.profile} />
+          <div className="border-t border-border bg-muted/40 p-3">
+            <div className="rounded-md border border-border bg-card p-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{t("Yerel bellek")}</span>
+                <span className="size-2 rounded-full bg-local" aria-hidden />
+              </div>
+              <p className="text-xs font-medium text-foreground tabular">
+                {t("{rows} satır • {cols} sütun", { rows: formatInt(totalRows ?? 0), cols: formatInt(totalColumns) })}
+              </p>
+              <p className="mt-0.5 text-[11px] text-local">{t("Tamamı bu tarayıcıda")}</p>
+            </div>
           </div>
         </aside>
 
-        {/* Ana Analitik & Görselleştirme Alanı */}
-        <main className="relative flex min-h-0 flex-1 flex-col p-4 sm:p-6 overflow-hidden">
-          
-          {/* Üst Sekmeler (Segmented Controls) */}
-          <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/50 shrink-0">
-            <div role="tablist" aria-label={t("Görünüm")} className="inline-flex min-w-0 max-w-full overflow-x-auto rounded-xl border border-border/70 bg-panel/80 p-1 text-xs shadow-inner backdrop-blur-md">
-              {tabs.map(([key, label, short, badge]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-label={label}
-                  aria-selected={view === key}
-                  onClick={() => setView(key)}
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {/* SORU & ANALİZ */}
+          {view === "answers" && (
+            <section className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8">
+              <div className="mx-auto w-full max-w-[780px]">
+                <div className="mb-5">
+                  <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground/80">{datasetLabel}</span>
+                    <span aria-hidden>•</span>
+                    <span className="tabular">{t("{n} kayıt", { n: formatInt(ready.profile.rowCount) })}</span>
+                    {timeRange && (
+                      <>
+                        <span aria-hidden>•</span>
+                        <span className="tabular">{timeRange}</span>
+                      </>
+                    )}
+                    <span aria-hidden>•</span>
+                    <span className="font-medium text-local">{t("Tarayıcıda hazır")}</span>
+                  </p>
+                  <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                    {t("Bu veride neyi incelemek istersin?")}
+                  </h1>
+                </div>
+
+                {health === "waking" && (
+                  <div role="status" className="mb-3 flex items-center gap-3 rounded-lg border border-outbound/30 bg-outbound-soft/60 px-4 py-2.5 text-xs text-muted-foreground">
+                    <Loader2 className="size-4 shrink-0 animate-spin text-outbound" aria-hidden />
+                    <span>
+                      <strong className="font-semibold text-foreground">{t("Yanıt motoru hazırlanıyor…")}</strong> {t("Sunucu uyanınca sorunuz otomatik işlenecek.")}
+                    </span>
+                  </div>
+                )}
+                {(health === "unreachable" || health === "unconfigured") && (
+                  <div role="alert" className="mb-3 flex items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
+                    <span>{HEALTH_MESSAGE[health]}</span>
+                    <button
+                      type="button"
+                      onClick={refreshHealth}
+                      className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md border border-destructive/30 bg-card px-2 py-1 text-xs text-destructive hover:bg-destructive/20"
+                    >
+                      <RefreshCw className="size-3" aria-hidden />
+                      {t("Tekrar Dene")}
+                    </button>
+                  </div>
+                )}
+
+                {/* Soru kutusu */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submit(question);
+                  }}
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 font-medium whitespace-nowrap sm:px-3 transition-all duration-200 cursor-pointer",
-                    view === key
-                      ? "bg-card text-foreground shadow-xs font-semibold"
-                      : "text-muted-foreground hover:text-foreground"
+                    "surface mb-5 rounded-xl transition-shadow focus-within:border-outbound focus-within:ring-2 focus-within:ring-outbound/15",
+                    inputLocked && "opacity-60",
                   )}
                 >
-                  <span className="sm:hidden">{short}</span>
-                  <span className="hidden sm:inline">{label}</span>
-                  {badge && badge !== "0" && (
-                    <span className={cn(
-                      "rounded-full px-1.5 py-0.2 font-mono text-[10px]",
-                      view === key ? "bg-primary/10 text-primary font-bold" : "bg-muted text-muted-foreground"
-                    )}>
-                      {badge}
-                    </span>
+                  {contextQuestion && !inputLocked && (
+                    <div className="flex min-w-0 items-center gap-1.5 px-4 pt-3 text-[11px] text-muted-foreground">
+                      <CornerDownRight className="size-3 shrink-0 text-outbound" aria-hidden />
+                      <span className="shrink-0">{t("Önceki soruyla bağlantılı:")}</span>
+                      <span className="truncate font-semibold text-foreground" title={contextQuestion}>
+                        &ldquo;{contextQuestion}&rdquo;
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setContextChoice({ mode: "none" })}
+                        className="ml-1 grid size-4 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label={t("Önceki soruyla bağlantıyı kaldır")}
+                      >
+                        <X className="size-2.5" aria-hidden />
+                      </button>
+                    </div>
                   )}
-                </button>
-              ))}
-            </div>
+                  <label htmlFor="question" className="sr-only">
+                    {t("Verinize soru sorun")}
+                  </label>
+                  <textarea
+                    id="question"
+                    ref={inputRef}
+                    rows={2}
+                    maxLength={500}
+                    value={question}
+                    disabled={inputLocked}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void submit(question);
+                      }
+                    }}
+                    placeholder={t("Soru yaz veya @ ile sütun seç… (Örn: Aylara göre toplam tutar nasıl değişti?)")}
+                    className="w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+                  />
 
-            {view === "preview" && (
-              <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-                {shownTable?.table} •{" "}
-                {t("ilk {shown} / {total} satır", {
-                  shown: formatInt((ready.previews[shownTable?.table ?? PRIMARY_TABLE] ?? ready.preview).rows.length),
-                  total: formatInt(shownTable?.rowCount ?? ready.profile.rowCount),
-                })}
-              </span>
-            )}
-          </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-muted/40 px-3 py-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MenuButton
+                        label={
+                          <>
+                            <span className="font-mono font-semibold text-outbound">@</span>
+                            {t("Sütun ekle")}
+                          </>
+                        }
+                        menuLabel={t("Sütun ekle")}
+                      >
+                        {(close) =>
+                          ready.tables.map((tb) => (
+                            <div key={tb.table}>
+                              {ready.tables.length > 1 && (
+                                <p className="px-2 pt-1.5 pb-1 font-mono text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">{tb.table}</p>
+                              )}
+                              {tb.columns.map((c) => (
+                                <button
+                                  key={c.name}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    close();
+                                    insertColumn(c.name);
+                                  }}
+                                  className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs outline-none hover:bg-muted focus-visible:bg-muted"
+                                >
+                                  <span className="truncate font-mono font-medium text-foreground">@{c.name}</span>
+                                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{c.type.toLowerCase().replace(/\(.*\)/, "")}</span>
+                                </button>
+                              ))}
+                            </div>
+                          ))
+                        }
+                      </MenuButton>
+                      <MenuButton
+                        label={
+                          <>
+                            <BarChart2 className="size-3.5 text-muted-foreground" aria-hidden />
+                            {t("Görünüm: {v}", { v: chartPrefs.find(([k]) => k === chartPref)![1] })}
+                          </>
+                        }
+                        menuLabel={t("Görünüm tercihi")}
+                        narrow
+                      >
+                        {(close) =>
+                          chartPrefs.map(([k, label]) => (
+                            <button
+                              key={k}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={chartPref === k}
+                              onClick={() => {
+                                setChartPref(k);
+                                close();
+                              }}
+                              className={cn(
+                                "flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs outline-none hover:bg-muted focus-visible:bg-muted",
+                                chartPref === k ? "font-semibold text-outbound" : "text-foreground",
+                              )}
+                            >
+                              {label}
+                              {k === "auto" && <span className="text-[10px] font-normal text-muted-foreground">{t("önerilen")}</span>}
+                            </button>
+                          ))
+                        }
+                      </MenuButton>
+                    </div>
 
-          {/* İçerik Alanı */}
-          <div className="min-h-0 flex-1 overflow-y-auto py-4 pr-1">
-            
-            {view === "preview" && (
-              <div className="h-full rounded-2xl border border-border/70 bg-card/60 backdrop-blur-sm overflow-hidden p-1 shadow-sm pb-36">
-                <PreviewTable
-                  key={shownTable?.table}
-                  result={ready.previews[shownTable?.table ?? PRIMARY_TABLE] ?? ready.preview}
-                  columns={(shownTable ?? ready.profile).columns}
-                  className="h-full"
-                />
+                    {busy ? (
+                      <button
+                        type="button"
+                        onClick={stop}
+                        className="flex items-center gap-1.5 rounded-md bg-destructive px-4 py-1.5 text-xs font-medium text-white shadow-xs transition-opacity hover:opacity-90"
+                        aria-label={t("Soruyu durdur")}
+                      >
+                        <Square className="size-3 fill-current" aria-hidden />
+                        {t("Durdur")}
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={question.trim().length < 2 || inputLocked}
+                        className="flex items-center gap-1.5 rounded-md bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-40"
+                        aria-label={t("Soruyu gönder")}
+                      >
+                        {t("Analiz et")}
+                        <ArrowRight className="size-3.5" aria-hidden />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-border/70 px-4 py-2 text-[11px] text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <ShieldCheck className="size-3.5 shrink-0 text-local" aria-hidden />
+                      <span>
+                        {questionTerms > 0
+                          ? rich("Yapay zekâya yalnızca {schema} ve {terms} gider. Ham veri cihazınızda kalır.", {
+                              schema: <span className="font-semibold text-outbound">{t("{n} sütun şeması", { n: totalColumns })}</span>,
+                              terms: <span className="font-semibold text-outbound">{t("{n} sözlük tanımı", { n: questionTerms })}</span>,
+                            })
+                          : rich("Yapay zekâya yalnızca {schema} gider. Ham veri cihazınızda kalır.", {
+                              schema: <span className="font-semibold text-outbound">{t("{n} sütun şeması", { n: totalColumns })}</span>,
+                            })}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <button type="button" onClick={() => setGlossaryOpen(true)} className="inline-flex items-center gap-1 underline-offset-2 hover:text-foreground hover:underline">
+                        <BookOpen className="size-3" aria-hidden />
+                        {glossary.length > 0 ? t("Sözlük ({n})", { n: glossary.length }) : t("Sözlük")}
+                      </button>
+                      <span aria-hidden>•</span>
+                      <button type="button" onClick={() => setValuesDialogOpen(true)} className="underline-offset-2 hover:text-foreground hover:underline">
+                        {sharedCount > 0 ? t("{n} Örnek Değer", { n: sharedCount }) : t("Örnek Değer Paylaş")}
+                      </button>
+                      <span aria-hidden>•</span>
+                      <button type="button" onClick={() => setPanelOpen(true)} className="underline-offset-2 hover:text-foreground hover:underline">
+                        {t("Gidenleri Gör")}
+                      </button>
+                    </span>
+                  </div>
+                </form>
+
+                {/* Başlangıç kartları: verinin profilinden üretilen sorular + model kullanmayan iki eylem.
+                    Soru sorulduktan sonra tek sıralık düğmelere küçülür; raporlar yukarıda kalsın. */}
+                {turns.length === 0 ? (
+                  <section aria-label={t("Önerilen Sorular")} className="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                    {suggestions.map((q) => (
+                      <StarterCard key={q} label={q} kicker={t("Önerilen soru")} icon={Sparkles} disabled={busy || inputLocked} onClick={() => void submit(q)} />
+                    ))}
+                    <StarterCard
+                      label={exploring ? t("Analiz Ediliyor…") : t("Veriyi Otomatik Keşfet")}
+                      kicker={t("Model kullanmadan")}
+                      icon={exploring ? Loader2 : Compass}
+                      local
+                      disabled={exploring}
+                      onClick={() => void explore()}
+                    />
+                    <StarterCard
+                      label={generatingDashboard ? t("Pano hazırlanıyor…") : t("Otomatik pano hazırla")}
+                      kicker={t("Model kullanmadan")}
+                      icon={generatingDashboard ? Loader2 : LayoutTemplate}
+                      local
+                      disabled={generatingDashboard}
+                      onClick={() => void triggerAutoDashboard()}
+                    />
+                  </section>
+                ) : (
+                  <section aria-label={t("Önerilen Sorular")} className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
+                    {suggestions.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        aria-label={q}
+                        disabled={busy || inputLocked}
+                        onClick={() => void submit(q)}
+                        className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-outbound hover:text-outbound disabled:opacity-50"
+                      >
+                        <Sparkles className="size-3 text-outbound" aria-hidden />
+                        {q}
+                      </button>
+                    ))}
+                  </section>
+                )}
+
+                <div ref={threadEndRef} className="flex scroll-mt-6 flex-col gap-6 pb-10">
+                  {orderedTurns.map((turn) => (
+                    <AnswerCard
+                      key={turn.id}
+                      turn={turn}
+                      datasetName={datasetLabel}
+                      tableNames={extraTables.map((x) => x.table)}
+                      why={why}
+                      onStop={stop}
+                      onContinue={continueFrom}
+                      isContext={turn.id === contextId}
+                      parentQuestion={turn.parentId === undefined ? undefined : turns.find((p) => p.id === turn.parentId)?.question}
+                    />
+                  ))}
+                </div>
               </div>
-            )}
+            </section>
+          )}
 
-            {view === "health" && shownTable && healthOriginal && (
-              <div className="mx-auto flex max-w-4xl flex-col gap-3 pb-44">
+          {/* PANO */}
+          {view === "board" && (
+            <section className="flex-1 overflow-y-auto p-4 sm:p-6">
+              <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+                <PageTitle title={t("Pano")} subtitle={t("Sabitlediğin analizler ve otomatik pano grafikleri")}>
+                  <button
+                    type="button"
+                    onClick={() => void triggerAutoDashboard()}
+                    disabled={generatingDashboard}
+                    className="flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-60"
+                  >
+                    {generatingDashboard ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <LayoutTemplate className="size-3.5" aria-hidden />}
+                    {generatingDashboard ? t("Pano hazırlanıyor…") : t("Otomatik pano hazırla")}
+                  </button>
+                </PageTitle>
+                <Pinboard pins={pins} unavailable={pinsUnavailable} />
+              </div>
+            </section>
+          )}
+
+          {/* VERİ TABLOSU */}
+          {view === "preview" && (
+            <section className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+              <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col">
+                <PageTitle
+                  title={t("Veri Tablosu")}
+                  subtitle={`${shownTable?.table} • ${t("ilk {shown} / {total} satır", {
+                    shown: formatInt(previewResult.rows.length),
+                    total: formatInt(shownTable?.rowCount ?? ready.profile.rowCount),
+                  })}`}
+                >
+                  {ready.tables.length > 1 && (
+                    <select
+                      value={shownTable?.table ?? PRIMARY_TABLE}
+                      onChange={(e) => setSelectedTable(e.target.value)}
+                      aria-label={t("Gösterilecek tablo")}
+                      className="rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground outline-none focus:border-outbound"
+                    >
+                      {ready.tables.map((tb) => (
+                        <option key={tb.table} value={tb.table}>
+                          {tb.table}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </PageTitle>
+                <div className="surface mt-4 min-h-0 flex-1 overflow-hidden rounded-xl">
+                  <PreviewTable key={shownTable?.table} result={previewResult} columns={(shownTable ?? ready.profile).columns} className="h-full" />
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* SÜTUNLAR & VERİ SAĞLIĞI */}
+          {view === "columns" && (
+            <section className="flex-1 overflow-y-auto p-4 sm:p-6">
+              <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+                <PageTitle title={t("Sütunlar & Veri Sağlığı")} subtitle={t("Tablolar, sütun profili ve tek tıkla düzeltilebilen veri sorunları")} />
                 {ready.addError && (
-                  <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                  <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                     {ready.addError}
                   </p>
                 )}
-                <HealthPanel
-                  state={dataHealth}
-                  original={healthOriginal}
-                  current={shownTable}
-                  applied={healthFixes}
-                  busy={ready.reloading}
-                  onChange={(fixes) => {
-                    const table = shownTable.table;
-                    // Paylaşılan örnek değerler eski yazımları içerebilir; o tablonunkiler yeniden onaylanmalı.
-                    setSharedValues((s) => Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith(`${table}.`))));
-                    void setFixes(table, fixes);
-                  }}
-                />
-              </div>
-            )}
-
-            {view === "board" && (
-              <div className="min-h-full pb-44">
-                <Pinboard pins={pins} unavailable={pinsUnavailable} />
-              </div>
-            )}
-
-            {view === "answers" && (
-              <div className="flex flex-col gap-6 pb-44">
-                {turns.length === 0 ? (
-                  <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-16 text-center animate-in fade-in duration-500">
-                    <div className="grid size-12 place-items-center rounded-2xl bg-local-soft text-local border border-local/30 shadow-sm">
-                      <Sparkles className="size-6" aria-hidden />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <p className="font-heading text-lg font-bold text-foreground">{t("Analize Başlamaya Hazır Mısın?")}</p>
-                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                        {t("Aşağıdaki komut çubuğuna Türkçe bir soru yazabilir veya tek tıkla otomatik bir pano oluşturabilirsiniz.")}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => void triggerAutoDashboard()}
-                        disabled={generatingDashboard}
-                        className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-md transition-all hover:scale-105 active:scale-95 disabled:opacity-60 cursor-pointer"
-                      >
-                        {generatingDashboard ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <LayoutTemplate className="size-3.5" aria-hidden />}
-                        <span>{t("✨ Otomatik pano oluştur")}</span>
-                      </button>
+                <div className="grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+                  <div className="surface flex flex-col gap-5 rounded-xl p-4">
+                    <TablesPanel
+                      tables={ready.tables}
+                      relationships={ready.relationships}
+                      selected={shownTable?.table ?? PRIMARY_TABLE}
+                      onSelect={setSelectedTable}
+                      onAddFiles={(files) => void addFiles(files)}
+                      onRemove={(table) => {
+                        if (selectedTable === table) setSelectedTable(PRIMARY_TABLE);
+                        setSharedValues((s) => Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith(`${table}.`))));
+                        void removeTable(table);
+                      }}
+                      reloading={ready.reloading}
+                      error={ready.addError}
+                    />
+                    <div className="border-t border-border pt-4">
+                      <SchemaPanel profile={shownTable ?? ready.profile} />
                     </div>
                   </div>
-                ) : (
-                  <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-                    {turns.map((t) => (
-                      <AnswerCard
-                        key={t.id}
-                        turn={t}
-                        datasetName={datasetLabel}
-                        tableNames={extraTables.map((t) => t.table)}
-                        why={why}
-                        onStop={stop}
-                        onContinue={continueFrom}
-                        isContext={t.id === contextId}
-                        parentQuestion={t.parentId === undefined ? undefined : turns.find((p) => p.id === t.parentId)?.question}
+                  <div className="min-w-0">
+                    {shownTable && healthOriginal && (
+                      <HealthPanel
+                        state={dataHealth}
+                        original={healthOriginal}
+                        current={shownTable}
+                        applied={healthFixes}
+                        busy={ready.reloading}
+                        onChange={(fixes) => {
+                          const table = shownTable.table;
+                          // Paylaşılan örnek değerler eski yazımları içerebilir; o tablonunkiler yeniden onaylanmalı.
+                          setSharedValues((s) => Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith(`${table}.`))));
+                          void setFixes(table, fixes);
+                        }}
                       />
-                    ))}
-                    <div ref={threadEndRef} />
+                    )}
                   </div>
-                )}
+                </div>
               </div>
-            )}
-
-          </div>
-
-          {/* Sunucu Durum Bildirimleri */}
-          {health === "waking" && (
-            <div role="status" className="mb-2 flex items-center gap-3 rounded-xl border border-outbound/30 bg-outbound-soft/60 px-4 py-2.5 text-xs text-muted-foreground backdrop-blur-md animate-in fade-in z-20">
-              <Loader2 className="size-4 shrink-0 animate-spin text-outbound" aria-hidden />
-              <span>
-                <strong className="text-foreground font-semibold">{t("Yanıt motoru hazırlanıyor…")}</strong> {t("Sunucu uyanınca sorunuz otomatik işlenecek.")}
-              </span>
-            </div>
+            </section>
           )}
 
-          {(health === "unreachable" || health === "unconfigured") && (
-            <div role="alert" className="mb-2 flex items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs text-destructive backdrop-blur-md animate-in fade-in z-20">
-              <span>{HEALTH_MESSAGE[health]}</span>
-              <button
-                type="button"
-                onClick={refreshHealth}
-                className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg border border-destructive/30 bg-card px-2 py-1 text-xs text-destructive hover:bg-destructive/20 transition-colors"
-              >
-                <RefreshCw className="size-3" aria-hidden />
-                {t("Tekrar Dene")}
-              </button>
-            </div>
-          )}
-
-          {/* Arka Plan Yumuşak Geçiş Maskesi (Soft Gradient Mask behind Floating Bar) */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background via-background/70 to-transparent z-10" />
-
-          {/* Floating Command Bar */}
-          <div className="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 max-w-4xl mx-auto z-20">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submit(question);
-              }}
-              className={cn(
-                "relative flex flex-col gap-2 rounded-2xl border border-border/80 bg-card/95 p-3 shadow-2xl backdrop-blur-2xl transition-all duration-300 focus-within:border-foreground/40 focus-within:shadow-indigo-500/10",
-                inputLocked && "opacity-60"
-              )}
-            >
-              {contextQuestion && !inputLocked && (
-                <div className="flex min-w-0 items-center gap-1.5 px-2 text-[11px] text-muted-foreground animate-in fade-in">
-                  <CornerDownRight className="size-3 text-outbound shrink-0" aria-hidden />
-                  <span className="shrink-0">{t("Önceki soruyla bağlantılı:")}</span>
-                  <span className="truncate font-semibold text-foreground" title={contextQuestion}>
-                    &ldquo;{contextQuestion}&rdquo;
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setContextChoice({ mode: "none" })}
-                    className="grid size-4 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground ml-1"
-                    aria-label={t("Önceki soruyla bağlantıyı kaldır")}
-                  >
-                    <X className="size-2.5" />
-                  </button>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 px-1">
-                <label htmlFor="question" className="sr-only">
-                  {t("Verinize soru sorun")}
-                </label>
-                <textarea
-                  id="question"
-                  ref={inputRef}
-                  rows={1}
-                  maxLength={500}
-                  value={question}
-                  disabled={inputLocked}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      void submit(question);
-                    }
-                  }}
-                  placeholder={t("Veriniz hakkında bir metrik veya soru yazın… (Örn: En karlı 5 kategori hangisi?)")}
-                  className="w-full resize-none bg-transparent px-2 py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
-                />
-
-                {busy ? (
-                  <button
-                    type="button"
-                    onClick={stop}
-                    className="grid size-9 shrink-0 place-items-center rounded-xl bg-destructive text-destructive-foreground shadow-sm transition-all hover:opacity-90 active:scale-95 cursor-pointer"
-                    aria-label={t("Soruyu durdur")}
-                  >
-                    <Square className="size-3.5 fill-current" />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={question.trim().length < 2 || inputLocked}
-                    className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-md transition-all hover:scale-105 active:scale-95 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer"
-                    aria-label={t("Soruyu gönder")}
-                  >
-                    <ArrowUp className="size-4" />
-                  </button>
-                )}
-              </div>
-
-              {/* Alt Gizlilik & Metrik Bilgisi */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 px-2 pt-2 text-[11px] text-muted-foreground">
-                <div className="flex items-center gap-1.5">
-                  <ShieldCheck className="size-3.5 text-local shrink-0" />
-                  <span>
-                    {questionTerms > 0
-                      ? rich("Yapay zekâya yalnızca {schema} ve {terms} gider. Ham veri cihazınızda kalır.", {
-                          schema: <span className="font-semibold text-outbound">{t("{n} sütun şeması", { n: totalColumns })}</span>,
-                          terms: <span className="font-semibold text-outbound">{t("{n} sözlük tanımı", { n: questionTerms })}</span>,
-                        })
-                      : rich("Yapay zekâya yalnızca {schema} gider. Ham veri cihazınızda kalır.", {
-                          schema: <span className="font-semibold text-outbound">{t("{n} sütun şeması", { n: totalColumns })}</span>,
-                        })}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setGlossaryOpen(true)}
-                    className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground transition-colors"
-                  >
-                    <BookOpen className="size-3" aria-hidden />
-                    {glossary.length > 0 ? t("Sözlük ({n})", { n: glossary.length }) : t("Sözlük")}
-                  </button>
-                  <span>&bull;</span>
-                  <button
-                    type="button"
-                    onClick={() => setValuesDialogOpen(true)}
-                    className="underline underline-offset-2 hover:text-foreground transition-colors"
-                  >
-                    {sharedCount > 0 ? t("{n} Örnek Değer", { n: sharedCount }) : t("Örnek Değer Paylaş")}
-                  </button>
-                  <span>&bull;</span>
-                  <button
-                    type="button"
-                    onClick={() => setPanelOpen(true)}
-                    className="underline underline-offset-2 hover:text-foreground transition-colors"
-                  >
-                    {t("Gidenleri Gör")}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-
+          <ColumnDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} tables={ready.tables} onInsert={insertColumn} />
         </main>
       </div>
 
       {panel}
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} commands={commands} />}
       <GlossaryDialog
         open={glossaryOpen}
         onClose={() => setGlossaryOpen(false)}
@@ -831,6 +1054,114 @@ export function Workspace() {
         onChange={setSharedValues}
         readValues={readValues}
       />
+    </div>
+  );
+}
+
+function StarterCard({
+  label,
+  kicker,
+  icon: Icon,
+  local = false,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  kicker: string;
+  icon: typeof Compass;
+  local?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="surface surface-hover group rounded-lg p-3.5 text-left disabled:opacity-60">
+      <span className={cn("mb-1.5 flex items-center justify-between text-xs font-medium", local ? "text-local" : "text-outbound")}>
+        <span className="flex items-center gap-1.5">
+          <Icon className={cn("size-3.5", Icon === Loader2 && "animate-spin")} aria-hidden />
+          {kicker}
+        </span>
+        <ArrowUpRight className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+      </span>
+      <span className="block text-xs leading-snug font-semibold text-foreground">{label}</span>
+    </button>
+  );
+}
+
+function PageTitle({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+        {subtitle && <p className="mt-0.5 truncate text-xs text-muted-foreground tabular">{subtitle}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Soru kutusu araç çubuğundaki açılır menüler: dışarı tıklama ve Esc kapatır, oklar gezdirir. */
+function MenuButton({
+  label,
+  menuLabel,
+  narrow = false,
+  children,
+}: {
+  label: React.ReactNode;
+  menuLabel: string;
+  narrow?: boolean;
+  children: (close: () => void) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    rootRef.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  function onKey(e: React.KeyboardEvent) {
+    const items = [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div ref={rootRef} className="relative" onKeyDown={open ? onKey : undefined}>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+      >
+        {label}
+        <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label={menuLabel}
+          className={cn("menu-surface absolute top-full left-0 z-40 mt-1.5 max-h-64 overflow-y-auto rounded-lg p-1", narrow ? "w-48" : "w-64")}
+        >
+          {children(() => setOpen(false))}
+        </div>
+      )}
     </div>
   );
 }
