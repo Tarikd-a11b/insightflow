@@ -405,6 +405,7 @@ export const EN: Record<string, string> = {
   "{dim} bazında kayıt sayısı": "Record count by {dim}",
   "{dim} değerlerine göre kayıt sayısı, en büyük 8 değer.": "Record count by {dim}, top 8 values.",
   "Toplam {m}": "Total {m}",
+  "{n} grafik": "{n} charts",
   "toplam {m}": "total {m}",
 
   // Önerilen sorular

@@ -132,8 +132,8 @@ export function pickMetric<T extends { name: string }>(numerics: T[]): T | null 
   return usable.find((c) => METRIC_PRIMARY.test(c.name)) ?? usable.find((c) => METRIC_SECONDARY.test(c.name)) ?? usable[0] ?? numerics[0] ?? null;
 }
 
-/** "toplam_tutar" gibi zaten toplam bildiren adlara ikinci kez "toplam" eklenmez. */
-function totalLabel(metric: string, capital = false): string {
-  if (/^toplam/i.test(metric)) return metric;
+/** "toplam_tutar" / "total_amount" gibi zaten toplam bildiren adlara ikinci kez "toplam" eklenmez. */
+export function totalLabel(metric: string, capital = false): string {
+  if (/^(toplam|total)/i.test(metric)) return metric;
   return capital ? t("Toplam {m}", { m: metric }) : t("toplam {m}", { m: metric });
 }

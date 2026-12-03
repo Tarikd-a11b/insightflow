@@ -1,6 +1,6 @@
 import type { ChartKind } from "./api";
 import type { QueryResult } from "./data/types";
-import { t } from "@/lib/i18n";
+import { locale, t } from "@/lib/i18n";
 
 /**
  * Sonuç tablosundan grafik tanımı çıkarır. Modelin önerdiği tür (`hint`) bir ipucudur; sonucun şekli
@@ -49,7 +49,7 @@ export function isRate(result: QueryResult, col: string): boolean {
 
 export function humanize(col: string): string {
   const s = col.replace(/_/g, " ").trim();
-  return s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1);
+  return s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1);
 }
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);

@@ -70,7 +70,7 @@ export function Pinboard({ pins, unavailable }: { pins: Pin[] | null; unavailabl
               </div>
             )}
             <span className="rounded-full bg-outbound-soft px-2.5 py-0.5 font-mono text-[11px] font-semibold text-outbound">
-              {pins.length} Grafik
+              {t("{n} grafik", { n: pins.length })}
             </span>
           </div>
 

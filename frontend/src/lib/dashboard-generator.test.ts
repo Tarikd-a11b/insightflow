@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickMetric } from "./dashboard-generator";
+import { pickMetric, totalLabel } from "./dashboard-generator";
 
 const cols = (...names: string[]) => names.map((name) => ({ name }));
 
@@ -16,5 +16,13 @@ describe("otomatik pano ana ölçüsü", () => {
 
   it("sayısal sütun yoksa null", () => {
     expect(pickMetric([])).toBeNull();
+  });
+});
+
+describe("otomatik pano başlığı", () => {
+  it("adı zaten toplam bildiren ölçüye ikinci kez toplam eklemez (Türkçe ve İngilizce)", () => {
+    expect(totalLabel("toplam_tutar")).toBe("toplam_tutar");
+    expect(totalLabel("total_amount", true)).toBe("total_amount");
+    expect(totalLabel("adet")).toBe("toplam adet");
   });
 });
