@@ -374,3 +374,25 @@ def test_english_note_is_only_added_for_english():
 
     assert "tr" not in LANGUAGE_NOTE
     assert "İngilizce" in LANGUAGE_NOTE["en"] and LANGUAGE_NOTE["en"] not in SYSTEM_PROMPT
+
+
+def test_english_prompt_and_schema_do_not_ask_for_turkish():
+    from insightflow.llm import SYSTEM_PROMPT, system_prompt
+    from insightflow.schemas import LlmSqlOutputEn, LlmSummaryOutputEn
+    from insightflow.summary import SUMMARY_PROMPT, summary_prompt
+
+    assert system_prompt("tr") == SYSTEM_PROMPT and summary_prompt("tr") == SUMMARY_PROMPT
+    en_texts = [system_prompt("en"), summary_prompt("en"), str(LlmSqlOutputEn.model_json_schema()), str(LlmSummaryOutputEn.model_json_schema())]
+    for text in en_texts:
+        assert "Türkçe cümle" not in text and "Türkçe bir özet" not in text and "Türkçe yönetici" not in text
+        assert "Türkçe biçimde" not in text and "Türkçe, snake_case" not in text
+
+
+def test_english_payload_names_the_answer_language():
+    import json
+
+    from insightflow.llm import QueryContext, build_user_content
+
+    base = dict(question="total?", columns=[ColumnSchema(name="a", type="DOUBLE")])
+    assert "answer_language" not in json.loads(build_user_content(QueryContext(**base)))
+    assert json.loads(build_user_content(QueryContext(**base, language="en")))["answer_language"] == "English"

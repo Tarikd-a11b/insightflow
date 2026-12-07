@@ -32,7 +32,12 @@ limiter = SlidingWindowLimiter(settings.rate_limit_requests, settings.rate_limit
 
 @lru_cache
 def _gemini() -> GeminiSqlGenerator:
-    return GeminiSqlGenerator(settings.gemini_api_key or "", settings.gemini_model_list)
+    return GeminiSqlGenerator(
+        settings.gemini_api_key or "",
+        settings.gemini_model_list,
+        call_timeout=settings.llm_call_timeout_seconds,
+        budget=settings.llm_budget_seconds,
+    )
 
 
 def get_generator() -> SqlGenerator:

@@ -357,6 +357,7 @@ export const EN: Record<string, string> = {
 
   // API
   "Yanıt motoruna ulaşılamadı. Backend çalışıyor mu?": "Couldn't reach the answer engine. Is the backend running?",
+  "Yapay zekâ zamanında yanıt vermedi. Soruyu yeniden sormayı dene.": "The AI didn't respond in time. Try asking again.",
   "İstek başarısız oldu ({status}).": "The request failed ({status}).",
   "Özet en fazla {n} satırlık toplu sonuçlar için yapılabilir.": "Summaries work for aggregated results of up to {n} rows.",
   "Özet en fazla {n} sütunlu sonuçlar için yapılabilir.": "Summaries work for results with up to {n} columns.",

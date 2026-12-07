@@ -190,3 +190,13 @@ class LlmSqlOutput(BaseModel):
     explanation: str = Field(description="Sorgunun ne yaptığını anlatan tek Türkçe cümle.")
     chart: ChartKind = Field(description="Sonuç için en uygun görünüm.")
     reason: str = Field(description="Yanıtlanamıyorsa kısa Türkçe neden; yanıtlanabiliyorsa boş.")
+
+
+# Arayüz İngilizceyken modele giden şema: alan açıklamaları dil istemesin diye İngilizce (Türkçe şema aynen kalır).
+class LlmSummaryOutputEn(LlmSummaryOutput):
+    summary: str = Field(description="An executive summary in English, at most two sentences.")
+
+
+class LlmSqlOutputEn(LlmSqlOutput):
+    explanation: str = Field(description="One non-technical English sentence describing what the query does.")
+    reason: str = Field(description="If unanswerable, a short reason in English; otherwise empty.")

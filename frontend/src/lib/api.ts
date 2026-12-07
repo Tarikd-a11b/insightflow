@@ -64,27 +64,57 @@ export class ApiError extends Error {
 }
 
 const UNREACHABLE = t("Yanıt motoruna ulaşılamadı. Backend çalışıyor mu?");
+const TIMED_OUT = t("Yapay zekâ zamanında yanıt vermedi. Soruyu yeniden sormayı dene.");
+
+/** Sunucu model denemelerini ~45 sn'de keser; bu sınır yalnızca bağlantı takılırsa soruyu sonsuza dek bekletmemek için. */
+export const REQUEST_TIMEOUT_MS = 90_000;
+
+/** Kullanıcının durdurma sinyali ile süre sınırını birleştirir; hangisinin tetiklendiği `timedOut` ile anlaşılır. */
+function withTimeout(signal: AbortSignal | undefined, ms: number) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, ms);
+  const onAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener("abort", onAbort, { once: true });
+  return {
+    signal: controller.signal,
+    timedOut: () => timedOut,
+    done: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    },
+  };
+}
 
 /** Tüm modele giden istekler buradan geçer ve gövdeleri birebir kayda alınır. */
 async function postJson<T>(kind: OutboundKind, path: string, payload: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   // Arayüz dili: modelin açıklama/özet dilini ve sunucu hata mesajlarının dilini belirler.
   const body = { ...payload, language: getLang() };
   const logId = outboundLog.record(kind, body);
+  const limit = withTimeout(signal, REQUEST_TIMEOUT_MS);
   let res: Response;
+  let data: { detail?: unknown } | null;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept-Language": getLang() },
       body: JSON.stringify(body),
-      signal,
+      signal: limit.signal,
     });
+    data = await res.json().catch(() => null);
   } catch (err) {
     outboundLog.settle(logId, 0);
+    if (limit.timedOut()) throw new ApiError(TIMED_OUT, 504);
     if (err instanceof DOMException && err.name === "AbortError") throw err;
     throw new ApiError(UNREACHABLE, 0);
+  } finally {
+    limit.done();
   }
   outboundLog.settle(logId, res.status);
-  const data = await res.json().catch(() => null);
   if (!res.ok) {
     const detail = typeof data?.detail === "string" ? data.detail : t("İstek başarısız oldu ({status}).", { status: res.status });
     throw new ApiError(detail, res.status);

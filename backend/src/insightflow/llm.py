@@ -3,9 +3,11 @@ bir üretici kullanır, ileride OpenAI/Ollama aynı arayüzle eklenebilir."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -15,7 +17,7 @@ from google.genai import types
 
 from pydantic import BaseModel
 
-from insightflow.schemas import ColumnSchema, GlossaryEntry, HistoryItem, LlmSqlOutput, LlmSummaryOutput, Relationship, TableSchema
+from insightflow.schemas import ColumnSchema, GlossaryEntry, HistoryItem, LlmSqlOutput, LlmSqlOutputEn, LlmSummaryOutput, LlmSummaryOutputEn, Relationship, TableSchema
 
 log = logging.getLogger(__name__)
 
@@ -168,6 +170,8 @@ def build_user_content(ctx: QueryContext, previous: PreviousAttempt | None = Non
             "error": previous.error,
             "instruction": "Bu SQL hata verdi veya reddedildi. Hatayı düzelten yeni bir sorgu yaz.",
         }
+    if ctx.language == "en":
+        payload["answer_language"] = "English"
     return json.dumps(payload, ensure_ascii=False)
 
 
@@ -179,6 +183,23 @@ DİL: Kullanıcı arayüzü İngilizce. Soru İngilizce ya da Türkçe olabilir.
 yaz (teknik olmayan tek cümle). Sonuç sütunlarına anlamlı, İngilizce, snake_case takma adlar ver; tablo ve sütun
 adlarını şemada nasıl yazıyorsa öyle kullan (çevirme).""",
 }
+
+# İngilizce modda ana talimattaki "Türkçe yaz" ifadeleri İngilizceye çevrilir; yoksa model notu yok sayabiliyor.
+_EN_REPLACEMENTS = (
+    ("anlamlı, Türkçe, snake_case", "anlamlı, İngilizce, snake_case"),
+    ("nedenini tek Türkçe cümleyle yaz", "nedenini tek İngilizce cümleyle yaz"),
+    ("teknik olmayan tek bir Türkçe cümleyle anlat", "teknik olmayan tek bir İngilizce cümleyle anlat"),
+)
+
+
+def system_prompt(language: str) -> str:
+    if language != "en":
+        return SYSTEM_PROMPT
+    prompt = SYSTEM_PROMPT
+    for old, new in _EN_REPLACEMENTS:
+        assert old in prompt, old
+        prompt = prompt.replace(old, new)
+    return prompt + LANGUAGE_NOTE["en"]
 
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
@@ -199,9 +220,11 @@ def build_summary_content(question: str, columns: list[str], rows: list[list[obj
 
 
 class GeminiSqlGenerator:
-    def __init__(self, api_key: str, models: list[str]):
+    def __init__(self, api_key: str, models: list[str], call_timeout: float = 20, budget: float = 45):
         self._client = genai.Client(api_key=api_key)
         self._models = models
+        self._call_timeout = call_timeout
+        self._budget = budget
 
     async def generate(
         self,
@@ -213,20 +236,20 @@ class GeminiSqlGenerator:
         # Tekrar denemelerde zinciri kaydırıp başka modelle ve biraz çeşitlilikle dene.
         shift = (attempt - 1) % len(self._models)
         return await self._structured(
-            SYSTEM_PROMPT + LANGUAGE_NOTE.get(ctx.language, ""),
+            system_prompt(ctx.language),
             build_user_content(ctx, previous),
-            LlmSqlOutput,
+            LlmSqlOutputEn if ctx.language == "en" else LlmSqlOutput,
             temperature=0 if attempt == 1 else 0.4,
             models=self._models[shift:] + self._models[:shift],
         )
 
     async def summarize(self, question: str, columns: list[str], rows: list[list[object]], language: str = "tr") -> str:
-        from insightflow.summary import SUMMARY_LANGUAGE_NOTE, SUMMARY_PROMPT
+        from insightflow.summary import summary_prompt
 
         output = await self._structured(
-            SUMMARY_PROMPT + SUMMARY_LANGUAGE_NOTE.get(language, ""),
+            summary_prompt(language),
             build_summary_content(question, columns, rows),
-            LlmSummaryOutput,
+            LlmSummaryOutputEn if language == "en" else LlmSummaryOutput,
             temperature=0.2,
         )
         return output.summary.strip()
@@ -242,11 +265,22 @@ class GeminiSqlGenerator:
         )
         last_error: Exception | None = None
         # Yoğunluk (503), kota (429) veya kaldırılmış model (404) hatasında sıradaki modele geç.
+        deadline = time.monotonic() + self._budget
         for model in models or self._models:
+            remaining = deadline - time.monotonic()
+            if remaining <= 1:
+                log.warning("model süresi doldu, %s ve sonrası denenmedi", model)
+                last_error = TimeoutError("Yapay zekâ servisi zamanında yanıt vermedi.")
+                break
             try:
-                response = await self._client.aio.models.generate_content(
-                    model=model, contents=contents, config=config
+                response = await asyncio.wait_for(
+                    self._client.aio.models.generate_content(model=model, contents=contents, config=config),
+                    timeout=min(self._call_timeout, remaining),
                 )
+            except TimeoutError as err:
+                last_error = err
+                log.warning("model %s zamanında yanıt vermedi, sıradaki deneniyor", model)
+                continue
             except genai_errors.APIError as err:
                 last_error = err
                 if err.code in (404, 429, 500, 503, 504):

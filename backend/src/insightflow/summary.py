@@ -74,3 +74,13 @@ SUMMARY_LANGUAGE_NOTE = {
 DİL: Özeti Türkçe değil İngilizce yaz. Sayıları İngilizce biçimde yaz (1,234,567.89; büyük sayılarda "2.1 million"
 gibi); 0-1 aralığındaki oranları yüzde olarak yaz (0.14 → 14%). Kategori değerlerini tablodaki gibi bırak.""",
 }
+
+
+def summary_prompt(language: str) -> str:
+    """İngilizce modda Türkçe yazım kurallarını içeren satırlar çıkarılır, yerine İngilizce not gelir."""
+    if language != "en":
+        return SUMMARY_PROMPT
+    prompt = SUMMARY_PROMPT.replace("iki cümlelik Türkçe bir özet", "iki cümlelik İngilizce bir özet")
+    skipped = ("- Sayıları Türkçe", "- Oran sütunları")
+    prompt = "\n".join(line for line in prompt.splitlines() if not line.startswith(skipped))
+    return prompt + SUMMARY_LANGUAGE_NOTE["en"]
