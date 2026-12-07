@@ -274,15 +274,22 @@ test.describe("soru → güvenli SQL → tarayıcıda sonuç", () => {
     const dialog = page.locator("dialog[open]");
     // Demo önerisi tek tıkla eklenir; elle yazılan terim de eklenir.
     await dialog.getByRole("button", { name: /net kâr/ }).click();
+    // Yalnızca terim yazılınca tanımı model yazar; isteğe yalnızca şema gider.
+    api.queue("/glossary/define", { entries: [{ term: "pazarlama payı", definition: "Pazarlama giderinin toplam gidere oranı.", columns: ["tutar"] }] });
     await dialog.getByLabel("Terim", { exact: true }).fill("pazarlama payı");
-    await dialog.getByLabel("Tanım", { exact: true }).fill("Pazarlama giderinin toplam gidere oranı.");
-    await dialog.getByRole("button", { name: "Ekle" }).click();
+    await dialog.getByRole("button", { name: "Açıkla ve ekle" }).click();
     await expect(dialog.getByRole("list", { name: "Tanımlı terimler" }).locator("li")).toHaveCount(2);
-    // Aynı terim ikinci kez eklenemez.
+    await expect(dialog).toContainText("Pazarlama giderinin toplam gidere oranı.");
+    const defineBody = api.bodies("/glossary/define")[0];
+    expect(defineBody.terms).toEqual(["pazarlama payı"]);
+    expect(Object.keys(defineBody).sort()).toEqual(["columns", "language", "terms"]);
+    // Şirketine özel tanım elle yazılır; aynı terim ikinci kez eklenemez.
+    await dialog.getByRole("button", { name: /tanımı kendim yazacağım/ }).click();
     await dialog.getByLabel("Terim", { exact: true }).fill("Pazarlama Payı");
-    await dialog.getByLabel("Tanım", { exact: true }).fill("Başka tanım.");
+    await dialog.getByLabel("Şirketine özel tanım").fill("Başka tanım.");
     await dialog.getByRole("button", { name: "Ekle" }).click();
     await expect(dialog.getByRole("alert")).toContainText("zaten var");
+    expect(api.bodies("/glossary/define")).toHaveLength(1);
     await dialog.getByRole("button", { name: "Tamam" }).click();
     await expect(page.locator("form")).toContainText("Sözlük (2)");
 

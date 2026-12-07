@@ -76,7 +76,38 @@ def test_gives_up_after_three_unsafe_rounds(client):
 def test_unanswerable_question(client):
     use(FakeGenerator(LlmSqlOutput(answerable=False, sql="", explanation="", chart="table", reason="Veride hava durumu yok.")))
     res = client.post("/sql", json={"question": "Yarın yağmur yağacak mı?", "columns": COLUMNS})
-    assert res.json() == {"status": "unanswerable", "reason": "Veride hava durumu yok."}
+    assert res.json() == {"status": "unanswerable", "reason": "Veride hava durumu yok.", "off_topic": False}
+
+
+def test_off_topic_flag_reaches_client(client):
+    use(FakeGenerator(LlmSqlOutput(answerable=False, sql="", explanation="", chart="table", reason="Veriyle ilgisiz.", off_topic=True)))
+    res = client.post("/sql", json={"question": "Türkiye'nin başkenti neresi?", "columns": COLUMNS})
+    assert res.json()["off_topic"] is True
+
+
+@pytest.mark.parametrize(
+    ("sql", "uses_data"),
+    [
+        ("SELECT sehir, SUM(toplam_tutar) AS t FROM data GROUP BY 1", True),
+        ("SELECT 'Ankara' AS baskent", False),
+        ("WITH x AS (SELECT 1 AS a) SELECT a FROM x", False),
+        ("WITH x AS (SELECT COUNT(*) AS n FROM data) SELECT n FROM x", True),
+    ],
+)
+def test_answer_flags_sql_that_reads_no_table(client, sql, uses_data):
+    use(FakeGenerator(ok(sql, chart="table")))
+    res = client.post("/sql", json={"question": "Bir soru", "columns": COLUMNS})
+    assert res.status_code == 200
+    assert res.json()["uses_data"] is uses_data
+
+
+def test_prompt_forbids_answering_from_general_knowledge():
+    from insightflow.llm import system_prompt
+
+    for lang in ("tr", "en"):
+        prompt = system_prompt(lang)
+        assert "KENDİ BİLGİNLE CEVAP VERME" in prompt
+        assert "off_topic=true" in prompt
 
 
 def test_repair_sanitizes_error_before_llm(client):

@@ -7,9 +7,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from insightflow.config import settings
 from insightflow.llm import GeminiSqlGenerator, LlmUnavailableError, PreviousAttempt, QueryContext, SqlGenerator, Summarizer
 from insightflow.ratelimit import SlidingWindowLimiter
-from insightflow.schemas import QueryPayload, RepairRequest, SqlAnswer, SqlRequest, SummaryAnswer, SummaryRequest, Unanswerable
+from insightflow.schemas import (
+    GlossaryDefineAnswer,
+    GlossaryDefineRequest,
+    GlossaryDefinition,
+    QueryPayload,
+    RepairRequest,
+    SqlAnswer,
+    SqlRequest,
+    SummaryAnswer,
+    SummaryRequest,
+    Unanswerable,
+)
 from insightflow.service import SqlGenerationFailed, answer
-from insightflow.summary import NotAggregatedError, ensure_aggregated
+from insightflow.summary import NotAggregatedError, compose_summary, ensure_aggregated
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -127,10 +138,45 @@ async def summarize(body: SummaryRequest, summarizer: Summarizer = Depends(get_s
     except NotAggregatedError as err:
         raise HTTPException(422, str(err)) from err
     try:
-        text = await summarizer.summarize(body.question, body.columns, body.rows, language=body.language)
+        out = await summarizer.summarize(body.question, body.columns, body.rows, language=body.language)
     except LlmUnavailableError as err:
         raise HTTPException(502, _msg(body.language, *UNAVAILABLE)) from err
-    return SummaryAnswer(summary=text)
+    points = [p.strip() for p in out.points if p.strip()][:3]
+    return SummaryAnswer(
+        summary=compose_summary(out.headline, points, out.caveat),
+        headline=out.headline.strip(),
+        points=points,
+        caveat=out.caveat.strip(),
+    )
+
+
+def get_definer() -> GeminiSqlGenerator:
+    if not settings.gemini_api_key:
+        raise HTTPException(503, "Yapay zekâ servisi yapılandırılmamış (GEMINI_API_KEY yok).")
+    return _gemini()
+
+
+@app.post("/glossary/define", response_model=GlossaryDefineAnswer, dependencies=[Depends(rate_limited)])
+async def define_glossary(body: GlossaryDefineRequest, definer=Depends(get_definer)):
+    try:
+        entries = await definer.define_terms(body.terms, body.columns, body.tables, language=body.language)
+    except LlmUnavailableError as err:
+        raise HTTPException(502, _msg(body.language, *UNAVAILABLE)) from err
+    known = {c.name for c in body.columns} | {c.name for t in body.tables for c in t.columns}
+    wanted = {t.casefold(): t for t in body.terms}
+    out: list[GlossaryDefinition] = []
+    seen: set[str] = set()
+    for e in entries:
+        term, definition = e.term.strip()[:40], e.definition.strip()[:300]
+        key = term.casefold()
+        if len(term) < 2 or len(definition) < 3 or key in seen:
+            continue
+        if wanted and key not in wanted:
+            continue  # istenmeyen terim ekleme
+        seen.add(key)
+        # Model şemada olmayan sütun yazdıysa ayıkla (uydurma sütun arayüzde gösterilmesin).
+        out.append(GlossaryDefinition(term=wanted.get(key, term), definition=definition, columns=[c for c in e.columns if c in known]))
+    return GlossaryDefineAnswer(entries=out[: max(len(body.terms), 6)])
 
 
 @app.post("/repair", response_model=SqlAnswer | Unanswerable, dependencies=[Depends(rate_limited)])

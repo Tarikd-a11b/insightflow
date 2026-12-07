@@ -9,8 +9,10 @@ export const API_URL = "/api";
 export type ChartKind = "line" | "bar" | "donut" | "scatter" | "kpi" | "table";
 
 export type SqlResponse =
-  | { status: "ok"; sql: string; explanation: string; chart: ChartKind; limited: boolean }
-  | { status: "unanswerable"; reason: string };
+  /** uses_data=false: SQL hiçbir tabloyu okumadı, sonuç verinden değil modelin yazdığı sabitlerden geliyor. */
+  | { status: "ok"; sql: string; explanation: string; chart: ChartKind; limited: boolean; uses_data?: boolean }
+  /** off_topic: soru yüklenen veriyle ilgisiz (genel bilgi, sohbet); "sütun eksik"ten ayrı gösterilir. */
+  | { status: "unanswerable"; reason: string; off_topic?: boolean };
 
 /**
  * Modele giden şema: ad ve tip. Profil (min/max, benzersiz sayı) gönderilmez. `values` yalnızca kullanıcının
@@ -143,6 +145,27 @@ export function requestRepair(
     { question: rest.question, ...schemaBody(schema), sql: rest.sql, error: rest.error, attempt: rest.attempt, ...(history?.length ? { history } : {}) },
     signal,
   );
+}
+
+export interface GlossaryDefinition {
+  term: string;
+  definition: string;
+  /** Tanımın bu veride dayandığı sütunlar; boşsa veride doğrudan karşılığı yok. */
+  columns: string[];
+}
+
+/**
+ * Terimleri modele tanımlatır; `terms` boşsa model bu şemaya uygun terimler önerir. Yalnızca şema (ad + tip,
+ * onaylı örnek değerler) gider, veri satırı gitmez; gövde "Modele ne gitti?" panelinde görünür.
+ */
+export async function requestGlossaryDefinitions(args: { terms: string[]; schema: SchemaPayload }): Promise<GlossaryDefinition[]> {
+  const { columns, tables } = args.schema;
+  const data = await postJson<{ entries: GlossaryDefinition[] }>("glossary", "/glossary/define", {
+    terms: args.terms,
+    columns,
+    ...(tables?.length ? { tables } : {}),
+  });
+  return Array.isArray(data.entries) ? data.entries : [];
 }
 
 export const SUMMARY_MAX_ROWS = 20;

@@ -147,6 +147,44 @@ export function buildOption(spec: PlotSpec, t: ChartTheme): EChartsCoreOption {
   const swatch = (color: string) =>
     `<span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${color};margin-right:6px"></span>`;
 
+  if (spec.kind === "line" && spec.categorical) {
+    const labels = (spec.series[0]?.data as [string, number | null][]).map(([c]) => c);
+    return {
+      ...base,
+      grid: { top: multi ? 36 : 14, right: 16, bottom: 28, left: 8, containLabel: true },
+      tooltip: {
+        ...tooltipBase,
+        trigger: "axis",
+        axisPointer: { type: "line", lineStyle: { color: t.palette[0], width: 1.5, type: "dashed" } },
+        formatter: (params: { name: string; color: string; seriesName: string; value: number }[]) =>
+          `<div style="margin-bottom:6px;font-weight:600;color:${muted}">${esc(params[0]?.name ?? "")}</div>` +
+          params
+            .map((p) => `<div style="display:flex;align-items:center;margin:3px 0;">${swatch(p.color)}${multi ? `${esc(p.seriesName)}: ` : ""}<b style="margin-left:auto;padding-left:12px">${formatValue(p.value, spec.percent)}</b></div>`)
+            .join(""),
+      },
+      xAxis: { type: "category", data: labels, boundaryGap: false, ...axisCommon, splitLine: { show: false }, axisLabel: { ...axisCommon.axisLabel, fontFamily: t.bodyFont, hideOverlap: true } },
+      yAxis: {
+        type: "value",
+        ...axisCommon,
+        axisLine: { show: false },
+        axisLabel: { ...axisCommon.axisLabel, formatter: axisFormatter(spec.series.flatMap((s) => (s.data as [string, number | null][]).map(([, v]) => v)), spec.percent) },
+      },
+      series: spec.series.map((s, idx) => {
+        const color = t.palette[idx % t.palette.length];
+        return {
+          name: s.name,
+          type: "line",
+          data: (s.data as [string, number | null][]).map(([, v]) => v),
+          showSymbol: true,
+          symbolSize: 7,
+          lineStyle: { width: 2.8, color },
+          itemStyle: { borderColor: surface, borderWidth: 2, color },
+          emphasis: { focus: multi ? "series" : "none", scale: true },
+        };
+      }),
+    };
+  }
+
   if (spec.kind === "line") {
     const dates = (spec.series[0]?.data as [string, number | null][]).map(([d]) => d);
     const monthly = isMonthly(dates);

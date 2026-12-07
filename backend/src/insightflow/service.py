@@ -10,6 +10,9 @@ from __future__ import annotations
 import logging
 import time
 
+import sqlglot
+from sqlglot import exp
+
 from insightflow.llm import PreviousAttempt, QueryContext, SqlGenerator
 from insightflow.sanitize import sanitize_error
 from insightflow.schemas import SqlAnswer, Unanswerable
@@ -18,6 +21,13 @@ from insightflow.validator import UnsafeSqlError, validate_sql
 log = logging.getLogger(__name__)
 
 MAX_VALIDATION_ROUNDS = 3
+
+
+def reads_table(sql: str) -> bool:
+    """SQL gerçek bir tabloyu (CTE değil) okuyor mu? Okumuyorsa sonuç veriden değil modelin yazdığı sabitlerden gelir."""
+    root = sqlglot.parse_one(sql, read="duckdb")
+    ctes = {cte.alias_or_name.lower() for cte in root.find_all(exp.CTE)}
+    return any(t.name.lower() not in ctes for t in root.find_all(exp.Table))
 
 
 class SqlGenerationFailed(RuntimeError):
@@ -46,7 +56,7 @@ async def answer(
         if not output.answerable:
             log.info("yanıtlanamaz soru, tur=%d, %d ms", round_no, elapsed_ms)
             fallback = "This question can't be answered with the available columns." if ctx.language == "en" else "Bu soru mevcut sütunlarla yanıtlanamıyor."
-            return Unanswerable(reason=output.reason or fallback)
+            return Unanswerable(reason=output.reason or fallback, off_topic=bool(getattr(output, "off_topic", False)))
 
         try:
             validated = validate_sql(output.sql, ctx.extra_table_names)
@@ -62,6 +72,7 @@ async def answer(
             explanation=output.explanation,
             chart=output.chart,
             limited=validated.limited,
+            uses_data=reads_table(validated.sql),
         )
 
     raise SqlGenerationFailed(last_code)

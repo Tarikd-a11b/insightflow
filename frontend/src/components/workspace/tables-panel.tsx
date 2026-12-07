@@ -39,7 +39,8 @@ export function TablesPanel({
   return (
     <section aria-labelledby="tables-heading" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="tables-heading" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <h2 id="tables-heading" className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <Table2 className="size-3.5 text-outbound" aria-hidden />
           {t("Tablolar")}
         </h2>
         <button

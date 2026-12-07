@@ -146,11 +146,15 @@ class SqlAnswer(BaseModel):
     explanation: str
     chart: ChartKind
     limited: bool
+    # SQL hiçbir tabloyu okumuyorsa (ör. SELECT 'Ankara') sonuç kullanıcının verisinden değil modelin kendisinden gelir.
+    uses_data: bool = True
 
 
 class Unanswerable(BaseModel):
     status: Literal["unanswerable"] = "unanswerable"
     reason: str
+    # Soru veri setiyle ilgisiz (genel bilgi, sohbet vb.); "sütun eksik" durumundan ayrı gösterilir.
+    off_topic: bool = False
 
 
 Cell = Annotated[str, StringConstraints(max_length=120)] | float | int | bool | None
@@ -175,11 +179,17 @@ class SummaryRequest(BaseModel):
 
 
 class SummaryAnswer(BaseModel):
+    # Düz metin (başlık + maddeler + uyarı); eski istemciler ve pano bunu kullanır.
     summary: str
+    headline: str = ""
+    points: list[str] = []
+    caveat: str = ""
 
 
 class LlmSummaryOutput(BaseModel):
-    summary: str = Field(description="En fazla iki cümlelik Türkçe yönetici özeti.")
+    headline: str = Field(description="Sorunun doğrudan cevabı: en önemli sayıyı içeren tek Türkçe cümle.")
+    points: list[str] = Field(description="Başlıkta olmayan, her biri somut sayı içeren 0-3 kısa Türkçe madde.")
+    caveat: str = Field(description="Gerçekten varsa tek kısa Türkçe uyarı (az satır, yarım dönem, kesik sonuç); yoksa boş.")
 
 
 class LlmSqlOutput(BaseModel):
@@ -190,13 +200,55 @@ class LlmSqlOutput(BaseModel):
     explanation: str = Field(description="Sorgunun ne yaptığını anlatan tek Türkçe cümle.")
     chart: ChartKind = Field(description="Sonuç için en uygun görünüm.")
     reason: str = Field(description="Yanıtlanamıyorsa kısa Türkçe neden; yanıtlanabiliyorsa boş.")
+    off_topic: bool = Field(default=False, description="Soru veri setiyle hiç ilgisiz mi (genel bilgi, sohbet, güncel olay)?")
 
 
 # Arayüz İngilizceyken modele giden şema: alan açıklamaları dil istemesin diye İngilizce (Türkçe şema aynen kalır).
 class LlmSummaryOutputEn(LlmSummaryOutput):
-    summary: str = Field(description="An executive summary in English, at most two sentences.")
+    headline: str = Field(description="The direct answer: one English sentence with the most important number.")
+    points: list[str] = Field(description="0-3 short English bullets, each a new fact with a concrete number.")
+    caveat: str = Field(description="One short English caveat only if real (few rows, partial period, truncated); else empty.")
 
 
 class LlmSqlOutputEn(LlmSqlOutput):
     explanation: str = Field(description="One non-technical English sentence describing what the query does.")
     reason: str = Field(description="If unanswerable, a short reason in English; otherwise empty.")
+
+
+MAX_DEFINE_TERMS = 8
+Term = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
+
+
+class GlossaryDefineRequest(BaseModel):
+    """Sözlük terimlerini modele tanımlatma. `terms` boşsa model bu şemaya uygun terimler önerir. Yalnızca şema gider."""
+
+    terms: Annotated[list[Term], Field(max_length=MAX_DEFINE_TERMS)] = []
+    columns: Columns
+    tables: Annotated[list[TableSchema], Field(max_length=MAX_EXTRA_TABLES)] = []
+    language: Language = "tr"
+
+    @field_validator("terms")
+    @classmethod
+    def terms_clean(cls, v: list[str]) -> list[str]:
+        if any(ch in _CONTROL_CHARS for term in v for ch in term):
+            raise ValueError("Terim kontrol karakteri içeremez.")
+        return v
+
+
+class GlossaryDefinition(BaseModel):
+    term: str
+    definition: str
+    # Tanımın bu veri setinde dayandığı sütunlar; karşılığı yoksa boş (arayüz "veride karşılığı yok" der).
+    columns: list[str] = []
+
+
+class GlossaryDefineAnswer(BaseModel):
+    entries: list[GlossaryDefinition]
+
+
+class LlmGlossaryOutput(BaseModel):
+    entries: list[GlossaryDefinition] = Field(description="Her terim için Türkçe tanım ve dayandığı sütunlar.")
+
+
+class LlmGlossaryOutputEn(BaseModel):
+    entries: list[GlossaryDefinition] = Field(description="For each term an English definition and the columns it relies on.")

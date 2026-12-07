@@ -3,7 +3,8 @@ from fastapi.testclient import TestClient
 
 from insightflow import main
 from insightflow.ratelimit import SlidingWindowLimiter
-from insightflow.summary import NotAggregatedError, ensure_aggregated
+from insightflow.schemas import LlmSummaryOutput
+from insightflow.summary import NotAggregatedError, compose_summary, ensure_aggregated, summary_facts
 
 AGGREGATED = {
     "group_by": 'SELECT "kategori", SUM("toplam_tutar") AS ciro FROM data GROUP BY 1 ORDER BY 2 DESC LIMIT 10',
@@ -43,7 +44,11 @@ class FakeSummarizer:
     async def summarize(self, question, columns, rows, language="tr"):
         self.calls.append((question, columns, rows))
         self.language = language
-        return "Elektronik %45 payla ilk sırada."
+        return LlmSummaryOutput(
+            headline="Elektronik %83 payla ilk sırada.",
+            points=["Elektronik, Giyim'in 4,8 katı.", " ", "a", "b"],
+            caveat="Yalnızca 2 kategori var.",
+        )
 
 
 @pytest.fixture
@@ -67,8 +72,52 @@ def test_summary_endpoint(client):
     c, fake = client
     res = c.post("/summary", json=BODY)
     assert res.status_code == 200
-    assert res.json()["summary"].startswith("Elektronik")
+    data = res.json()
+    assert data["summary"].startswith("Elektronik")
+    assert data["headline"] == "Elektronik %83 payla ilk sırada."
+    # Boş maddeler atılır, en fazla 3 madde kalır.
+    assert data["points"] == ["Elektronik, Giyim'in 4,8 katı.", "a", "b"]
+    assert data["caveat"] == "Yalnızca 2 kategori var."
+    assert "• a" in data["summary"] and "⚠ Yalnızca 2 kategori var." in data["summary"]
     assert fake.calls[0][2] == BODY["rows"]
+
+
+def test_compose_summary_skips_empty_parts():
+    assert compose_summary("Başlık.", [], "") == "Başlık."
+
+
+def test_summary_facts_category_shares():
+    facts = summary_facts(["kategori", "ciro"], [["A", 60], ["B", 30], ["C", 6], ["D", 4]])
+    (m,) = facts["measures"]
+    assert facts["label_column"] == "kategori" and facts["label_is_time"] is False
+    assert m["max"] == {"label": "A", "value": 60} and m["min"] == {"label": "D", "value": 4}
+    assert m["total"] == 100 and m["top_share_pct"] == 60 and m["top3_share_pct"] == 96
+    assert m["max_to_min_ratio"] == 15
+
+
+def test_summary_facts_time_series_change_and_no_shares():
+    facts = summary_facts(["ay", "ciro"], [["2025-01-01", 100], ["2025-02-01", 120], ["2025-03-01", 90]])
+    (m,) = facts["measures"]
+    assert facts["label_is_time"] is True
+    assert m["first"]["value"] == 100 and m["last"]["value"] == 90
+    assert m["change_first_to_last_pct"] == -10
+    assert m["periods_up"] == 1 and m["periods_down"] == 1
+    assert "top_share_pct" not in m  # zamanın payı anlamsız
+
+
+def test_summary_facts_rates_are_not_summed():
+    facts = summary_facts(["kanal", "iade_orani"], [["Web", 0.12], ["Mağaza", 0.05]])
+    (m,) = facts["measures"]
+    assert m["looks_like_rate_0_1"] is True and "total" not in m
+
+
+def test_summary_content_includes_facts():
+    import json
+
+    from insightflow.llm import build_summary_content
+
+    payload = json.loads(build_summary_content("q", BODY["columns"], BODY["rows"]))
+    assert payload["facts"]["measures"][0]["column"] == "ciro"
 
 
 def test_summary_rejects_raw_rows_without_calling_model(client):
@@ -113,3 +162,47 @@ def test_summary_language_is_passed_to_the_model(client):
     assert fake.language == "en"
     c.post("/summary", json=BODY)
     assert fake.language == "tr"
+
+
+class FakeDefiner:
+    def __init__(self, entries):
+        self.entries = entries
+        self.calls = []
+
+    async def define_terms(self, terms, columns, tables, language="tr"):
+        self.calls.append((terms, [c.name for c in columns], language))
+        return self.entries
+
+
+def test_glossary_define_filters_unknown_columns_and_unrequested_terms():
+    from insightflow.schemas import GlossaryDefinition
+
+    main.limiter = SlidingWindowLimiter(100, 60)
+    fake = FakeDefiner([
+        GlossaryDefinition(term="ciro", definition="Toplam gelir; burada toplam_tutar toplamı.", columns=["toplam_tutar", "uydurma"]),
+        GlossaryDefinition(term="başka", definition="İstenmedi.", columns=[]),
+    ])
+    main.app.dependency_overrides[main.get_definer] = lambda: fake
+    try:
+        res = TestClient(main.app).post(
+            "/glossary/define",
+            json={"terms": ["Ciro"], "columns": [{"name": "toplam_tutar", "type": "DOUBLE"}], "language": "en"},
+        )
+    finally:
+        main.app.dependency_overrides.clear()
+    assert res.status_code == 200
+    assert res.json() == {"entries": [{"term": "Ciro", "definition": "Toplam gelir; burada toplam_tutar toplamı.", "columns": ["toplam_tutar"]}]}
+    assert fake.calls == [(["Ciro"], ["toplam_tutar"], "en")]
+
+
+def test_glossary_define_suggests_when_no_terms():
+    from insightflow.schemas import GlossaryDefinition
+
+    main.limiter = SlidingWindowLimiter(100, 60)
+    fake = FakeDefiner([GlossaryDefinition(term=f"t{i}", definition="tanım metni", columns=[]) for i in range(9)])
+    main.app.dependency_overrides[main.get_definer] = lambda: fake
+    try:
+        res = TestClient(main.app).post("/glossary/define", json={"columns": [{"name": "x", "type": "INTEGER"}]})
+    finally:
+        main.app.dependency_overrides.clear()
+    assert len(res.json()["entries"]) == 6

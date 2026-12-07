@@ -56,6 +56,6 @@ describe("ask", () => {
   it("yanıtlanamaz soruyu olduğu gibi döner", async () => {
     mockFetch({ status: "unanswerable", reason: "Veride yok." });
     const out = await ask({ query: async () => okResult }, "Soru?", columns, () => {});
-    expect(out).toEqual({ kind: "unanswerable", reason: "Veride yok." });
+    expect(out).toEqual({ kind: "unanswerable", reason: "Veride yok.", offTopic: false });
   });
 });

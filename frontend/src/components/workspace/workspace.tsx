@@ -1,7 +1,7 @@
 "use client";
 
 import { BrandMark } from "@/components/brand-mark";
-import { ArrowRight, ArrowUpRight, BarChart2, BookOpen, ChevronDown, Columns3, Compass, CornerDownRight, FileSpreadsheet, LayoutDashboard, LayoutTemplate, Loader2, MessageSquareText, PanelLeft, RefreshCw, Search, ShieldCheck, Sparkles, Square, Table2, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart2, BookOpen, ChevronDown, Columns3, Compass, CornerDownRight, FileSpreadsheet, HardDrive, LayoutDashboard, LayoutTemplate, Loader2, MapPin, MessageSquareText, PanelLeft, Percent, RefreshCw, Search, ShieldCheck, Sigma, Sparkles, Square, Table2, TrendingUp, Trophy, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, checkHealth, toColumnPayload, type ChartKind, type HistoryItem, type SchemaPayload } from "@/lib/api";
 import { ask } from "@/lib/ask";
@@ -623,7 +623,10 @@ export function Workspace() {
           <div className="border-t border-border bg-muted/40 p-3">
             <div className="rounded-md border border-border bg-card p-3">
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{t("Yerel bellek")}</span>
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  <HardDrive className="size-3.5 text-local" aria-hidden />
+                  {t("Yerel bellek")}
+                </span>
                 <span className="size-2 rounded-full bg-local" aria-hidden />
               </div>
               <p className="text-xs font-medium text-foreground tabular">
@@ -858,7 +861,7 @@ export function Workspace() {
                 {turns.length === 0 ? (
                   <section aria-label={t("Önerilen Sorular")} className="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                     {suggestions.map((q) => (
-                      <StarterCard key={q} label={q} kicker={t("Önerilen soru")} icon={Sparkles} disabled={busy || inputLocked} onClick={() => void submit(q)} />
+                      <StarterCard key={q} label={q} kicker={t("Önerilen soru")} icon={suggestionIcon(q)} disabled={busy || inputLocked} onClick={() => void submit(q)} />
                     ))}
                     <StarterCard
                       label={exploring ? t("Analiz Ediliyor…") : t("Veriyi Otomatik Keşfet")}
@@ -888,7 +891,10 @@ export function Workspace() {
                         onClick={() => void submit(q)}
                         className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-outbound hover:text-outbound disabled:opacity-50"
                       >
-                        <Sparkles className="size-3 text-outbound" aria-hidden />
+                        {(() => {
+                          const Icon = suggestionIcon(q);
+                          return <Icon className="size-3 text-outbound" aria-hidden />;
+                        })()}
                         {q}
                       </button>
                     ))}
@@ -918,7 +924,7 @@ export function Workspace() {
           {view === "board" && (
             <section className="flex-1 overflow-y-auto p-4 sm:p-6">
               <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
-                <PageTitle title={t("Pano")} subtitle={t("Sabitlediğin analizler ve otomatik pano grafikleri")}>
+                <PageTitle icon={LayoutDashboard} title={t("Pano")} subtitle={t("Sabitlediğin analizler ve otomatik pano grafikleri")}>
                   <button
                     type="button"
                     onClick={() => void triggerAutoDashboard()}
@@ -939,6 +945,7 @@ export function Workspace() {
             <section className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
               <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col">
                 <PageTitle
+                  icon={Table2}
                   title={t("Veri Tablosu")}
                   subtitle={`${shownTable?.table} • ${t("ilk {shown} / {total} satır", {
                     shown: formatInt(previewResult.rows.length),
@@ -971,7 +978,7 @@ export function Workspace() {
           {view === "columns" && (
             <section className="flex-1 overflow-y-auto p-4 sm:p-6">
               <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
-                <PageTitle title={t("Sütunlar & Veri Sağlığı")} subtitle={t("Tablolar, sütun profili ve tek tıkla düzeltilebilen veri sorunları")} />
+                <PageTitle icon={ShieldCheck} title={t("Sütunlar & Veri Sağlığı")} subtitle={t("Tablolar, sütun profili ve tek tıkla düzeltilebilen veri sorunları")} />
                 {ready.addError && (
                   <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                     {ready.addError}
@@ -1031,6 +1038,10 @@ export function Workspace() {
         entries={glossary}
         onChange={setGlossary}
         suggestions={demoGlossary(ready.profile.name)}
+        schema={{
+          columns: toColumnPayload(ready.profile.columns, sharedValues),
+          tables: extraTables.map((x) => ({ name: x.table, columns: toColumnPayload(x.columns, sharedValues, `${x.table}.`) })),
+        }}
       />
       <SampleValuesDialog
         open={valuesDialogOpen}
@@ -1073,12 +1084,30 @@ function StarterCard({
   );
 }
 
-function PageTitle({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
+/** Önerilen sorunun türünü ikonla gösterir: zaman serisi, oran, konum, sıralama, ortalama. */
+function suggestionIcon(question: string): typeof Compass {
+  const q = question.toLocaleLowerCase("tr-TR");
+  if (/\b(ay|aylar|aylara|aylık|yıl|hafta|zaman|değiş|trend|month|monthly|year|week|over time|chang)/.test(q)) return TrendingUp;
+  if (/(oran|yüzde|%|\brate\b|ratio|percent)/.test(q)) return Percent;
+  if (/(şehir|sehir|bölge|bolge|ülke|ulke|city|region|country|state)/.test(q)) return MapPin;
+  if (/(en yüksek|en çok|en fazla|en düşük|highest|most|top|lowest)/.test(q)) return Trophy;
+  if (/(ortalama|average|mean|toplam|total|sum)/.test(q)) return Sigma;
+  return Sparkles;
+}
+
+function PageTitle({ title, subtitle, icon: Icon, children }: { title: string; subtitle?: string; icon?: typeof Compass; children?: React.ReactNode }) {
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
-        {subtitle && <p className="mt-0.5 truncate text-xs text-muted-foreground tabular">{subtitle}</p>}
+      <div className="flex min-w-0 items-center gap-3">
+        {Icon && (
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-outbound/20 bg-outbound-soft text-outbound" aria-hidden>
+            <Icon className="size-5" />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+          {subtitle && <p className="mt-0.5 truncate text-xs text-muted-foreground tabular">{subtitle}</p>}
+        </div>
       </div>
       {children}
     </div>

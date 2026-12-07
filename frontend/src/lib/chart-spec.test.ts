@@ -17,6 +17,34 @@ describe("buildChartSpec", () => {
     expect(spec.series[0].data[0]).toEqual(["2024-01-01", 10]);
   });
 
+  it("kategori sonucunda Çizgi seçilince gerçekten çizgi verir (sütun grafiğine düşmez)", () => {
+    const r = result(["sehir", "ciro", "adet"], [["İzmir", 30, 3], ["Ankara", 20, 2], ["Bursa", 10, 1]]);
+    expect(getAvailableChartKinds(r).find((o) => o.kind === "line")?.available).toBe(true);
+    const spec = buildChartSpec("line", r);
+    expect(spec.kind).toBe("line");
+    if (spec.kind !== "line") return;
+    expect(spec.categorical).toBe(true);
+    // Satır sırası korunur (kategoriler alfabetik sıralanmaz).
+    expect(spec.series[0].data.map((d) => (d as [string, number])[0])).toEqual(["İzmir", "Ankara", "Bursa"]);
+    // Kendiliğinden seçimde kategoriler sütun grafiğinde kalır.
+    expect(buildChartSpec("donut", result(["k", "v"], [["a", -1], ["b", 2]])).kind).toBe("bar");
+  });
+
+  it("seçilebilir görünen her tür, istenince aynı türü üretir", () => {
+    const shapes = [
+      result(["ay", "ciro"], [["2024-01-01", 1], ["2024-02-01", 2]]),
+      result(["k", "v"], [["a", 1], ["b", 2], ["c", 3]]),
+      result(["ay", "k", "v", "w"], [["2024-01-01", "a", 1, 2], ["2024-02-01", "b", 2, 3]]),
+      result(["x", "y"], [[1, 2], [2, 3], [3, 5]]),
+      result(["v"], [[5]]),
+    ];
+    for (const r of shapes) {
+      for (const o of getAvailableChartKinds(r)) {
+        if (o.available && o.kind !== "table") expect(buildChartSpec(o.kind, r).kind).toBe(o.kind);
+      }
+    }
+  });
+
   it("uzun biçimli zaman serisini kategoriye göre serilere ayırır ve fazlasını Diğer'e katlar", () => {
     const rows: unknown[][] = [];
     ["A", "B", "C", "D", "E", "F"].forEach((k, i) => {

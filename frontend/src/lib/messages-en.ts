@@ -108,15 +108,9 @@ export const EN: Record<string, string> = {
 
   // Sözlük
   "İş terimleri sözlüğü": "Business glossary",
-  "Şirketinde bir terim özel bir anlam taşıyorsa burada tanımla. Örneğin “aktif müşteri” senin için “son 90 günde sipariş veren” demekse, model bu tanımı kendi tahmini yerine uygular.":
-    "If a term has a specific meaning at your company, define it here. For example, if “active customer” means “ordered in the last 90 days” to you, the model will use that definition instead of guessing.",
-  "Bir terimin tanımı yalnızca o terim soruda geçtiğinde şemayla birlikte modele gider; veri satırı gitmez.":
-    "A term's definition is sent to the model with the schema only when the term appears in your question; no data rows are sent.",
   "Terim ekle": "Add term",
   "Terim": "Term",
   "ör. aktif müşteri": "e.g. active customer",
-  "Tanım": "Definition",
-  "ör. Son 90 günde en az bir siparişi olan müşteri.": "e.g. A customer with at least one order in the last 90 days.",
   "Tanımlı terimler": "Defined terms",
   "{term} terimini düzenle": "Edit term {term}",
   "Bu veri için örnek terimler": "Example terms for this data",
@@ -556,4 +550,20 @@ export const EN: Record<string, string> = {
   "Sabitlediğin analizler ve otomatik pano grafikleri": "Analyses you pinned and auto dashboard charts",
   "Gösterilecek tablo": "Table to show",
   "Tablolar, sütun profili ve tek tıkla düzeltilebilen veri sorunları": "Tables, column profile and data issues you can fix in one click",
+  "Bu sonucun yapısına uymuyor": "Doesn't fit this result's shape",
+  "Bu soru yüklediğin veriyle ilgili değil": "This question isn't about your data",
+  "InsightFlow yalnızca veri setindeki sütunlardan hesaplanabilen soruları cevaplar; genel bilgi sorularına cevap uydurmaz.": "InsightFlow only answers questions that can be calculated from your dataset's columns; it won't make up answers to general-knowledge questions.",
+  "Bu cevap veri setinden gelmiyor": "This answer doesn't come from your dataset",
+  "Sorgu hiçbir tabloyu okumadı; aşağıdaki değerleri yapay zekâ kendisi yazdı. Doğruluğu senin verinle kontrol edilmedi.": "The query didn't read any table; the AI wrote the values below itself. They weren't checked against your data.",
+  "Tanım alınamadı. Biraz sonra tekrar dene.": "Couldn't get a definition. Try again shortly.",
+  "Terimi yaz, yapay zekâ ne anlama geldiğini ve bu veride hangi sütunlarla hesaplandığını açıklasın. Şirketinde farklı bir anlamı varsa tanımı kendin yaz ya da düzenle.": "Type a term and the AI explains what it means and which columns compute it in this data. If it means something different at your company, write or edit the definition yourself.",
+  "Açıklama için yalnızca sütun adları ve tipleri gider; veri satırı gitmez.": "Only column names and types are sent for the explanation; no data rows.",
+  "Şirketine özel tanım": "Company-specific definition",
+  "Boş bırakırsan yapay zekâ açıklar. ör. Son 90 günde en az bir siparişi olan müşteri.": "Leave empty and the AI explains it. e.g. A customer with at least one order in the last 90 days.",
+  "Şirketimde farklı bir anlamı var, tanımı kendim yazacağım": "It means something specific at my company; I'll write the definition",
+  "Açıklanıyor…": "Explaining…",
+  "Açıkla ve ekle": "Explain and add",
+  "Terimler hazırlanıyor…": "Preparing terms…",
+  "Bu veri için terimleri yapay zekâ önersin": "Let the AI suggest terms for this data",
+  "Sözlük tanımı": "Glossary definition",
 };

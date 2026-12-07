@@ -189,7 +189,7 @@ async def run_case(gen: CountingGenerator, case: Case, flags: dict[str, bool], g
                 got = con.execute(result.sql).fetchall()
             except duckdb.Error as err:
                 if repairs >= repairs_allowed:
-                    rec |= {"outcome": "error", "detail": str(err).splitlines()[0][:200]}
+                    rec |= {"outcome": "error", "detail": (str(err).splitlines() or [repr(err)])[0][:200]}
                     break
                 repairs += 1
                 previous = PreviousAttempt(sql=result.sql, error=str(err))
@@ -204,7 +204,7 @@ async def run_case(gen: CountingGenerator, case: Case, flags: dict[str, bool], g
         rec |= {"outcome": "unsafe", "detail": f"güvenli sorgu üretilemedi ({err.last_code})"}
     except LlmUnavailableError as err:
         # Model yanıt vermedi ya da ayrıştırılamayan çıktı verdi; kullanıcı arayüzde hata görürdü.
-        rec |= {"outcome": "llm_error", "detail": str(err).splitlines()[0][:200]}
+        rec |= {"outcome": "llm_error", "detail": (str(err).splitlines() or [repr(err)])[0][:200]}
     rec |= {"model_calls": gen.calls, "repairs": repairs, "ms": round((time.perf_counter() - started) * 1000)}
     con.close()
     return rec

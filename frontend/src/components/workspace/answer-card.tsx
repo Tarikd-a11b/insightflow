@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, BarChart3, Check, ChevronDown, ChevronRight, Compass, Copy, CornerDownRight, Lightbulb, Microscope, Database, Download, FileDown, FileSpreadsheet, Image as ImageIcon, Info, LineChart, Loader2, PieChart, Pin, PinOff, SearchX, ShieldCheck, Sparkles, Table2, Terminal, TrendingDown, TrendingUp, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, BarChart3, Check, ChevronDown, ChevronRight, Compass, Copy, CornerDownRight, Lightbulb, Microscope, Database, Download, FileDown, FileSpreadsheet, Image as ImageIcon, Info, LineChart, Loader2, PieChart, Pin, PinOff, SearchX, ShieldCheck, Sparkles, Table2, Terminal, TrendingDown, TrendingUp, Unplug, Wrench, Zap } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError, requestSummary, summaryPayload, type ChartKind } from "@/lib/api";
 import type { AskOutcome, AskStep } from "@/lib/ask";
@@ -119,12 +119,21 @@ export function AnswerCard({
         </div>
       )}
 
-      {outcome?.kind === "unanswerable" && (
+      {outcome?.kind === "unanswerable" && (outcome.offTopic ? (
+        <div role="note" data-off-topic className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
+          <Unplug className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium text-foreground">{t("Bu soru yüklediğin veriyle ilgili değil")}</span>
+            <span className="text-muted-foreground">{outcome.reason}</span>
+            <span className="text-xs text-muted-foreground">{t("InsightFlow yalnızca veri setindeki sütunlardan hesaplanabilen soruları cevaplar; genel bilgi sorularına cevap uydurmaz.")}</span>
+          </span>
+        </div>
+      ) : (
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
           <SearchX className="mt-0.5 size-4 shrink-0" aria-hidden />
           {outcome.reason}
         </p>
-      )}
+      ))}
 
       {outcome?.kind === "failed" && (
         <div role="alert" className="flex flex-col gap-2">
@@ -201,6 +210,15 @@ function AnswerBody({
 
   return (
     <>
+      {answer.usesData === false && (
+        <div role="alert" data-not-from-data className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
+          <Unplug className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium text-foreground">{t("Bu cevap veri setinden gelmiyor")}</span>
+            <span className="text-xs text-muted-foreground">{t("Sorgu hiçbir tabloyu okumadı; aşağıdaki değerleri yapay zekâ kendisi yazdı. Doğruluğu senin verinle kontrol edilmedi.")}</span>
+          </span>
+        </div>
+      )}
       {answerText && (
         <p data-answer className="-mx-4 -mt-4 flex items-start gap-2.5 border-b border-border/80 bg-outbound-soft/50 px-4 py-3.5 text-sm leading-relaxed text-foreground sm:-mx-5 sm:-mt-5 sm:px-5">
           <Lightbulb className="mt-0.5 size-4 shrink-0 text-outbound" aria-hidden />
@@ -651,6 +669,22 @@ function FormattedExecutiveText({ text }: { text: string }) {
   return (
     <div className="flex flex-col gap-2 text-sm leading-relaxed text-foreground">
       {lines.map((line, idx) => {
+        // Sunucu biçimi: 1. satır başlık (sorunun cevabı), "• " maddeler, "⚠ " uyarı.
+        if (line.trim().startsWith("⚠")) {
+          return (
+            <p key={idx} data-summary-caveat className="mt-1 flex items-start gap-2 rounded-md bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              {line.trim().replace(/^⚠\s*/, "")}
+            </p>
+          );
+        }
+        if (idx === 0 && lines.length > 1 && !/^[•\-*]\s+/.test(line.trim())) {
+          return (
+            <p key={idx} data-summary-headline className="text-[15px] font-semibold leading-snug text-foreground">
+              {line.trim()}
+            </p>
+          );
+        }
         const isBullet = /^[•\-*]\s+/.test(line.trim());
         const cleanLine = line.trim().replace(/^[•\-*]\s+/, "");
         const tokens = cleanLine.split(/(\b(?:artış|büyüme|yükseliş|rekor|zirve|düşüş|azalış|daralma|gerileme|kayıp|risk|increase|increased|growth|grew|rise|rose|record|peak|decrease|decreased|decline|declined|drop|dropped|fell|loss)\b|[-+]?%?\d+(?:[.,]\d+)?%?)/gi);

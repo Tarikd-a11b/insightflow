@@ -155,7 +155,8 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
 
       {fixable.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="px-1 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <h3 className="flex items-center gap-1.5 px-1 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            <Wand2 className="size-3.5 text-outbound" aria-hidden />
             {t("Düzeltilebilir • {n}", { n: formatInt(fixable.length) })}
           </h3>
           <ul className="flex flex-col gap-3">
@@ -168,7 +169,8 @@ export function HealthPanel({ state, original, current, applied, busy, onChange 
 
       {info.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="px-1 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <h3 className="flex items-center gap-1.5 px-1 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            <Info className="size-3.5" aria-hidden />
             {t("Bilgi • otomatik düzeltilmez")}
           </h3>
           <ul className="flex flex-col divide-y divide-border/50 rounded-2xl border border-border/50 bg-card/30">

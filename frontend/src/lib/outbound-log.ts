@@ -3,7 +3,7 @@
  * kayıttan beslenir; sayılar ayrı ayrı tutulmaz, böylece şeritteki iddia gerçek gövdelerle hep tutarlı kalır.
  */
 
-export type OutboundKind = "sql" | "repair" | "summary";
+export type OutboundKind = "sql" | "repair" | "summary" | "glossary";
 
 export interface OutboundEntry {
   id: number;

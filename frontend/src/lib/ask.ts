@@ -14,11 +14,13 @@ export type AskOutcome =
       explanation: string;
       chart: ChartKind;
       limited: boolean;
+      /** false: SQL hiçbir tabloyu okumadı; sonuç veriden değil modelden geliyor (uyarı gösterilir). */
+      usesData?: boolean;
       result: QueryResult;
       repairs: number;
       totalMs: number;
     }
-  | { kind: "unanswerable"; reason: string }
+  | { kind: "unanswerable"; reason: string; offTopic?: boolean }
   | { kind: "failed"; message: string; lastSql?: string };
 
 interface Runner {
@@ -42,7 +44,7 @@ export async function ask(
   let response: SqlResponse = await requestSql(question, schema, signal, history);
 
   for (let repairs = 0; ; repairs++) {
-    if (response.status === "unanswerable") return { kind: "unanswerable", reason: response.reason };
+    if (response.status === "unanswerable") return { kind: "unanswerable", reason: response.reason, offTopic: response.off_topic === true };
 
     onStep({ kind: "running" });
     try {
@@ -53,6 +55,7 @@ export async function ask(
         explanation: response.explanation,
         chart: response.chart,
         limited: response.limited,
+        usesData: response.uses_data !== false,
         result,
         repairs,
         totalMs: Math.round(performance.now() - started),

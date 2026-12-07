@@ -1,14 +1,15 @@
 "use client";
 
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { BookOpen, Building2, Loader2, Pencil, Plus, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ApiError, requestGlossaryDefinitions, type SchemaPayload } from "@/lib/api";
 import { DEFINITION_MAX, MAX_GLOSSARY, TERM_MAX, validateEntry, type GlossaryEntry } from "@/lib/glossary";
 import { t } from "@/lib/i18n";
 
 /**
- * İş terimleri sözlüğü penceresi. Kullanıcı şirketine özgü terimleri tanımlar; tanımlar her soruda şemanın yanında
- * modele gider (gidenler "Modele ne gitti?" panelinde görünür). Demo setlerinde gerçek sütunlara dayanan örnek
- * terimler tek tıkla eklenebilir.
+ * İş terimleri sözlüğü penceresi. Kullanıcı yalnızca terimi yazar; tanımı model bu veri setinin şemasına göre yazar
+ * (genel anlam + bu veride hangi sütunla hesaplandığı). Şirketine özel bir anlam varsa kullanıcı tanımı kendisi yazar
+ * veya düzenler. Tanımlama isteğine yalnızca şema gider; gövde "Modele ne gitti?" panelinde görünür.
  */
 export function GlossaryDialog({
   open,
@@ -16,12 +17,15 @@ export function GlossaryDialog({
   entries,
   onChange,
   suggestions,
+  schema,
 }: {
   open: boolean;
   onClose: () => void;
   entries: GlossaryEntry[];
   onChange: (next: GlossaryEntry[]) => void;
   suggestions: GlossaryEntry[];
+  /** Tanım isterken modele giden şema (sütun adı + tipi); veri satırı içermez. */
+  schema: Pick<SchemaPayload, "columns" | "tables">;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const termRef = useRef<HTMLInputElement>(null);
@@ -29,6 +33,10 @@ export function GlossaryDialog({
   const [definition, setDefinition] = useState("");
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [custom, setCustom] = useState(false);
+  const [defining, setDefining] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<GlossaryEntry[]>([]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -42,10 +50,35 @@ export function GlossaryDialog({
     setDefinition("");
     setEditing(undefined);
     setError(null);
+    setCustom(false);
   }
 
-  function save() {
-    const result = validateEntry({ term, definition }, entries, editing);
+  const apiMessage = (err: unknown) => (err instanceof ApiError ? err.message : t("Tanım alınamadı. Biraz sonra tekrar dene."));
+
+  async function save() {
+    if (defining) return;
+    let text = definition;
+    // Tanım boşsa model bu veriye göre açıklar; kullanıcı yazdıysa (şirketine özel) olduğu gibi kaydedilir.
+    if (text.trim().length === 0) {
+      const pre = validateEntry({ term, definition: "…tanım…" }, entries, editing);
+      if (!pre.ok) {
+        setError(pre.error);
+        return;
+      }
+      setDefining(true);
+      setError(null);
+      try {
+        const [first] = await requestGlossaryDefinitions({ terms: [pre.entry.term], schema });
+        if (!first) throw new Error();
+        text = first.definition;
+      } catch (err) {
+        setError(apiMessage(err));
+        return;
+      } finally {
+        setDefining(false);
+      }
+    }
+    const result = validateEntry({ term, definition: text }, entries, editing);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -59,16 +92,31 @@ export function GlossaryDialog({
     termRef.current?.focus();
   }
 
+  async function suggest() {
+    setSuggesting(true);
+    setError(null);
+    try {
+      const got = await requestGlossaryDefinitions({ terms: [], schema });
+      setAiSuggestions(got.map(({ term, definition }) => ({ term, definition })));
+    } catch (err) {
+      setError(apiMessage(err));
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   function edit(entry: GlossaryEntry) {
     setTerm(entry.term);
     setDefinition(entry.definition);
     setEditing(entry.term);
+    setCustom(true);
     setError(null);
     termRef.current?.focus();
   }
 
   const lower = (s: string) => s.toLocaleLowerCase("tr-TR");
-  const pending = suggestions.filter((s) => !entries.some((e) => lower(e.term) === lower(s.term)));
+  const pool = [...aiSuggestions, ...suggestions.filter((s) => !aiSuggestions.some((a) => lower(a.term) === lower(s.term)))];
+  const pending = pool.filter((s) => !entries.some((e) => lower(e.term) === lower(s.term)));
   const full = entries.length >= MAX_GLOSSARY && editing === undefined;
 
   return (
@@ -85,12 +133,13 @@ export function GlossaryDialog({
       <div className="flex max-h-[85dvh] flex-col">
         <header className="flex items-start gap-3 border-b px-5 py-4">
           <div className="flex flex-col gap-1">
-            <h2 id="glossary-title" className="font-heading text-xl font-medium">
+            <h2 id="glossary-title" className="flex items-center gap-2 font-heading text-xl font-medium">
+              <BookOpen className="size-5 text-outbound" aria-hidden />
               {t("İş terimleri sözlüğü")}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {t("Şirketinde bir terim özel bir anlam taşıyorsa burada tanımla. Örneğin “aktif müşteri” senin için “son 90 günde sipariş veren” demekse, model bu tanımı kendi tahmini yerine uygular.")}{" "}
-              <span className="text-foreground">{t("Bir terimin tanımı yalnızca o terim soruda geçtiğinde şemayla birlikte modele gider; veri satırı gitmez.")}</span>
+              {t("Terimi yaz, yapay zekâ ne anlama geldiğini ve bu veride hangi sütunlarla hesaplandığını açıklasın. Şirketinde farklı bir anlamı varsa tanımı kendin yaz ya da düzenle.")}{" "}
+              <span className="text-foreground">{t("Açıklama için yalnızca sütun adları ve tipleri gider; veri satırı gitmez.")}</span>
             </p>
           </div>
           <button
@@ -116,24 +165,38 @@ export function GlossaryDialog({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    save();
+                    void save();
                   }
                 }}
                 placeholder={t("ör. aktif müşteri")}
                 className="rounded-md border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-outbound/60"
               />
             </label>
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              {t("Tanım")}
-              <textarea
-                value={definition}
-                rows={2}
-                maxLength={DEFINITION_MAX}
-                onChange={(e) => setDefinition(e.target.value)}
-                placeholder={t("ör. Son 90 günde en az bir siparişi olan müşteri.")}
-                className="resize-none rounded-md border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-outbound/60"
-              />
-            </label>
+            {custom ? (
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Building2 className="size-3.5" aria-hidden />
+                  {t("Şirketine özel tanım")}
+                </span>
+                <textarea
+                  value={definition}
+                  rows={2}
+                  maxLength={DEFINITION_MAX}
+                  onChange={(e) => setDefinition(e.target.value)}
+                  placeholder={t("Boş bırakırsan yapay zekâ açıklar. ör. Son 90 günde en az bir siparişi olan müşteri.")}
+                  className="resize-none rounded-md border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-outbound/60"
+                />
+              </label>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCustom(true)}
+                className="flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Building2 className="size-3.5" aria-hidden />
+                {t("Şirketimde farklı bir anlamı var, tanımı kendim yazacağım")}
+              </button>
+            )}
             {error && (
               <p role="alert" className="text-xs text-destructive">
                 {error}
@@ -150,12 +213,26 @@ export function GlossaryDialog({
               )}
               <button
                 type="button"
-                onClick={save}
-                disabled={full || term.trim().length === 0 || definition.trim().length === 0}
+                onClick={() => void save()}
+                disabled={full || defining || term.trim().length === 0}
                 className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40"
               >
-                {editing === undefined ? <Plus className="size-3.5" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}
-                {editing === undefined ? t("Ekle") : t("Güncelle")}
+                {defining ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                ) : definition.trim().length === 0 ? (
+                  <Wand2 className="size-3.5" aria-hidden />
+                ) : editing === undefined ? (
+                  <Plus className="size-3.5" aria-hidden />
+                ) : (
+                  <Pencil className="size-3.5" aria-hidden />
+                )}
+                {defining
+                  ? t("Açıklanıyor…")
+                  : definition.trim().length === 0
+                    ? t("Açıkla ve ekle")
+                    : editing === undefined
+                      ? t("Ekle")
+                      : t("Güncelle")}
               </button>
             </div>
           </div>
@@ -193,6 +270,16 @@ export function GlossaryDialog({
               ))}
             </ul>
           )}
+
+          <button
+            type="button"
+            onClick={() => void suggest()}
+            disabled={suggesting || entries.length >= MAX_GLOSSARY}
+            className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-outbound/50 bg-outbound-soft/40 px-3 py-2 text-sm font-medium text-outbound transition-colors hover:bg-outbound-soft disabled:opacity-50"
+          >
+            {suggesting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
+            {suggesting ? t("Terimler hazırlanıyor…") : t("Bu veri için terimleri yapay zekâ önersin")}
+          </button>
 
           {pending.length > 0 && (
             <section aria-labelledby="glossary-suggestions" className="flex flex-col gap-2">

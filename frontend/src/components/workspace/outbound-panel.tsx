@@ -12,6 +12,7 @@ const KIND_LABEL: Record<OutboundKind, string> = {
   sql: t("Soru → SQL"),
   repair: t("Hata onarımı"),
   summary: t("Yönetici özeti"),
+  glossary: t("Sözlük tanımı"),
 };
 
 const timeFmt = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });

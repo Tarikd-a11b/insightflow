@@ -1,17 +1,17 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { CalendarDays, CircleHelp, Hash, KeyRound, ListTree, Search, ToggleLeft, Type, X, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ColumnKind, ColumnProfile, DatasetProfile } from "@/lib/data/types";
 import { formatInt } from "@/lib/format";
 import { locale, t } from "@/lib/i18n";
 
-const KIND_BADGE: Record<ColumnKind, { label: string; class: string }> = {
-  numeric: { label: t("SAYI"), class: "bg-blue-500/10 text-blue-500 border-blue-500/20" },
-  temporal: { label: t("TARİH"), class: "bg-amber-500/10 text-amber-500 border-amber-500/20" },
-  boolean: { label: t("E/H"), class: "bg-purple-500/10 text-purple-500 border-purple-500/20" },
-  text: { label: t("METİN"), class: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" },
-  other: { label: t("DİĞER"), class: "bg-muted text-muted-foreground border-border" },
+const KIND_BADGE: Record<ColumnKind, { label: string; class: string; icon: LucideIcon }> = {
+  numeric: { label: t("SAYI"), class: "bg-blue-500/10 text-blue-500 border-blue-500/20", icon: Hash },
+  temporal: { label: t("TARİH"), class: "bg-amber-500/10 text-amber-500 border-amber-500/20", icon: CalendarDays },
+  boolean: { label: t("E/H"), class: "bg-purple-500/10 text-purple-500 border-purple-500/20", icon: ToggleLeft },
+  text: { label: t("METİN"), class: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20", icon: Type },
+  other: { label: t("DİĞER"), class: "bg-muted text-muted-foreground border-border", icon: CircleHelp },
 };
 
 function describe(c: ColumnProfile): string {
@@ -46,6 +46,7 @@ export function SchemaPanel({ profile }: { profile: DatasetProfile }) {
     <section aria-labelledby="schema-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <h2 id="schema-heading" className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5 font-mono">
+          <ListTree className="size-3.5 text-outbound" aria-hidden />
           <span>{t("Şema ve Sütun Profili")}</span>
         </h2>
         <span className="font-mono text-xs text-muted-foreground bg-panel px-2 py-0.5 rounded border border-border/60">
@@ -79,7 +80,7 @@ export function SchemaPanel({ profile }: { profile: DatasetProfile }) {
       <ul className="flex flex-col gap-1.5 max-h-[360px] overflow-y-auto pr-1">
         {filteredColumns.map((c) => {
           const badge = c.identifier
-            ? { label: t("KİMLİK"), class: "bg-amber-500/10 text-amber-500 border-amber-500/30 font-bold" }
+            ? { label: t("KİMLİK"), class: "bg-amber-500/10 text-amber-500 border-amber-500/30 font-bold", icon: KeyRound }
             : KIND_BADGE[c.kind];
 
           return (
@@ -89,9 +90,10 @@ export function SchemaPanel({ profile }: { profile: DatasetProfile }) {
             >
               <div className="flex items-center gap-2">
                 <span
-                  className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-semibold border ${badge.class}`}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono font-semibold border ${badge.class}`}
                   title={c.type}
                 >
+                  <badge.icon className="size-3" aria-hidden />
                   {badge.label}
                 </span>
 

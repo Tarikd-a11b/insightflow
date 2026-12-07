@@ -20,7 +20,8 @@ export interface Series {
 }
 
 export type ChartSpec =
-  | { kind: "line"; x: string; series: Series[]; percent: boolean; yLabel: string }
+  /** categorical: x ekseni tarih değil, sonucun satır sırasındaki kategori etiketleri (sütun → çizgi geçişi). */
+  | { kind: "line"; x: string; series: Series[]; percent: boolean; yLabel: string; categorical?: boolean }
   | { kind: "bar"; x: string; categories: string[]; series: Series[]; percent: boolean; yLabel: string }
   | { kind: "donut"; x: string; series: { name: string; value: number }[]; percent: boolean; yLabel: string }
   | { kind: "scatter"; x: string; y: string; series: Series[] }
@@ -68,6 +69,22 @@ function kpi(result: QueryResult, numbers: string[]): ChartSpec | null {
 }
 
 function line(result: QueryResult, times: string[], numbers: string[], cats: string[]): ChartSpec | null {
+  // Tarih yok, tek kategori: kategoriler satır sırasıyla x ekseninde (kullanıcı sütun grafiğinden çizgiye geçebilsin).
+  if (times.length === 0 && cats.length === 1 && numbers.length >= 1 && result.rows.length >= 2 && result.rows.length <= MAX_BAR_ROWS) {
+    const [x] = cats;
+    const shown = numbers.slice(0, MAX_SERIES);
+    const rates = shown.map((c) => isRate(result, c));
+    const sameUnit = rates.every((r) => r === rates[0]) && sameMagnitude(result, shown);
+    const plotted = sameUnit ? shown : shown.slice(0, 1);
+    return {
+      kind: "line",
+      x,
+      categorical: true,
+      percent: isRate(result, plotted[0]),
+      yLabel: plotted.length === 1 ? humanize(plotted[0]) : "",
+      series: plotted.map((c) => ({ name: humanize(c), data: result.rows.map((r) => [String(r[x] ?? "—"), num(r[c])] as [string, number | null]) })),
+    };
+  }
   if (times.length !== 1 || numbers.length === 0 || result.rows.length < 2) return null;
   const x = times[0];
 
@@ -215,7 +232,7 @@ export function getAvailableChartKinds(result: QueryResult): ChartKindOption[] {
     : undefined;
 
   // Line check
-  const lineOk = ((times.length === 1 && numbers.length >= 1) || (cats.length === 1 && numbers.length === 1)) && rowCount >= 2;
+  const lineOk = ((times.length === 1 && numbers.length >= 1) || (times.length === 0 && cats.length === 1 && numbers.length >= 1)) && rowCount >= 2;
   const lineReason = !lineOk
     ? rowCount < 2
       ? t("Trend grafiği için en az 2 veri noktası gerekli")
@@ -262,7 +279,7 @@ export function getAvailableChartKinds(result: QueryResult): ChartKindOption[] {
       : t("6'dan fazla metrik kartı desteklenmez")
     : undefined;
 
-  return [
+  const options: ChartKindOption[] = [
     { kind: "bar", label: t("Sütun"), available: barOk, reason: barReason },
     { kind: "line", label: t("Çizgi"), available: lineOk, reason: lineReason },
     { kind: "donut", label: t("Halka"), available: donutOk, reason: donutReason },
@@ -270,23 +287,37 @@ export function getAvailableChartKinds(result: QueryResult): ChartKindOption[] {
     { kind: "kpi", label: "KPI", available: kpiOk, reason: kpiReason },
     { kind: "table", label: t("Tablo"), available: true },
   ];
+  // Seçilebilir görünen her tür gerçekten çizilebilmeli; aksi halde seçim sessizce başka grafiğe düşer.
+  const builders = chartBuilders(result);
+  for (const o of options) {
+    if (o.kind === "table" || !o.available) continue;
+    const spec = builders[o.kind]();
+    if (!spec || spec.kind !== o.kind) {
+      o.available = false;
+      o.reason = t("Bu sonucun yapısına uymuyor");
+    }
+  }
+  return options;
 }
 
-export function buildChartSpec(hint: ChartKind, result: QueryResult): ChartSpec {
-  if (result.rows.length === 0) return { kind: "table" };
+function chartBuilders(result: QueryResult): Record<Exclude<ChartKind, "table">, () => ChartSpec | null> {
   const roles = columnRoles(result);
   const of = (role: ColumnRole) => result.columns.filter((c) => roles[c] === role);
   const numbers = of("number");
   const times = of("time");
   const cats = of("category");
-
-  const builders: Record<Exclude<ChartKind, "table">, () => ChartSpec | null> = {
+  return {
     kpi: () => kpi(result, numbers),
     line: () => line(result, times, numbers, cats),
     bar: () => bar(result, times, numbers, cats),
     donut: () => donut(result, times, numbers, cats),
     scatter: () => scatter(result, numbers),
   };
+}
+
+export function buildChartSpec(hint: ChartKind, result: QueryResult): ChartSpec {
+  if (result.rows.length === 0) return { kind: "table" };
+  const builders = chartBuilders(result);
 
   if (hint !== "table") {
     const fromHint = builders[hint]?.();
@@ -295,7 +326,8 @@ export function buildChartSpec(hint: ChartKind, result: QueryResult): ChartSpec 
   // İpucu uymadıysa şekle göre en uygun tür seçilir.
   for (const kind of ["kpi", "line", "bar", "donut", "scatter"] as const) {
     const spec = builders[kind]();
-    if (spec) return spec;
+    // Kategorik çizgi yalnız açıkça istenince; kendiliğinden seçimde kategoriler sütun grafiğiyle gösterilir.
+    if (spec && !(spec.kind === "line" && spec.categorical)) return spec;
   }
   return { kind: "table" };
 }
