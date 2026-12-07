@@ -28,7 +28,7 @@ const mono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "InsightFlow — Ask your data, keep it on your device",
+  title: "InsightFlow — Data stays. Insight flows.",
   description:
     "Drop your data into the browser and ask in plain language. Runs at local OLAP speed with DuckDB; your file never leaves your device.",
 };

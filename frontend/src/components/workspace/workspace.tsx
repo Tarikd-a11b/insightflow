@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/brand-mark";
 import { ArrowRight, ArrowUpRight, BarChart2, BookOpen, ChevronDown, Columns3, Compass, CornerDownRight, FileSpreadsheet, LayoutDashboard, LayoutTemplate, Loader2, MessageSquareText, PanelLeft, RefreshCw, Search, ShieldCheck, Sparkles, Square, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, checkHealth, toColumnPayload, type ChartKind, type HistoryItem, type SchemaPayload } from "@/lib/api";
@@ -372,14 +373,13 @@ export function Workspace() {
       className="flex shrink-0 items-center gap-2 rounded-md transition-opacity hover:opacity-85"
       aria-label={t("InsightFlow, başa dön")}
     >
-      <span className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground shadow-xs" aria-hidden>
-        <svg className="size-3.5" viewBox="0 0 16 16" fill="none">
-          <rect x="2" y="9" width="3" height="5" rx="0.75" fill="currentColor" />
-          <rect x="6.5" y="5" width="3" height="9" rx="0.75" fill="currentColor" />
-          <rect x="11" y="2" width="3" height="12" rx="0.75" fill="currentColor" />
-        </svg>
+      <BrandMark className="size-7 shrink-0 text-foreground" />
+      <span className="hidden flex-col items-start leading-none sm:flex">
+        <span className="text-[15px] font-semibold tracking-tight text-foreground">InsightFlow</span>
+        <span className="mt-1 text-[11px] font-medium text-muted-foreground">
+          {t("Veri kalır,")} <span className="text-primary">{t("içgörü akar.")}</span>
+        </span>
       </span>
-      <span className="hidden text-[15px] font-semibold tracking-tight text-foreground sm:inline">InsightFlow</span>
     </button>
   );
 
