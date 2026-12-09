@@ -1,5 +1,6 @@
 import { requestRepair, requestSql, type ChartKind, type HistoryItem, type SchemaPayload, type SqlResponse } from "./api";
 import type { QueryResult } from "./data/types";
+import type { ValueMiss } from "./data/value-miss";
 import { sanitizeError } from "./sanitize";
 import { t } from "./i18n";
 
@@ -17,6 +18,8 @@ export type AskOutcome =
       /** false: SQL hiçbir tabloyu okumadı; sonuç veriden değil modelden geliyor (uyarı gösterilir). */
       usesData?: boolean;
       result: QueryResult;
+      /** Boş sonuçta: filtreye yazılan ama veride hiç geçmeyen değerler (tarayıcıda bulunur, bkz. value-miss.ts). */
+      valueMisses?: ValueMiss[];
       repairs: number;
       totalMs: number;
     }

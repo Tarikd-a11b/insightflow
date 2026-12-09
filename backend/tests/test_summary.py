@@ -48,6 +48,8 @@ class FakeSummarizer:
             headline="Elektronik %83 payla ilk sırada.",
             points=["Elektronik, Giyim'in 4,8 katı.", " ", "a", "b"],
             caveat="Yalnızca 2 kategori var.",
+            insight="Ciro tek kategoriye bağımlı; Elektronik'teki bir düşüş tüm işletmeyi etkiler.",
+            recommendations=["Giyim'de kampanya test edin.", " ", "Elektronik stoklarını izleyin.", "fazla"],
         )
 
 
@@ -80,10 +82,24 @@ def test_summary_endpoint(client):
     assert data["caveat"] == "Yalnızca 2 kategori var."
     assert "• a" in data["summary"] and "⚠ Yalnızca 2 kategori var." in data["summary"]
     assert fake.calls[0][2] == BODY["rows"]
+    # Analiz ve öneriler ayrı alanlarda; boş öneri atılır, en fazla 2 kalır.
+    assert data["insight"].startswith("Ciro tek kategoriye")
+    assert data["recommendations"] == ["Giyim'de kampanya test edin.", "Elektronik stoklarını izleyin."]
+    lines = data["summary"].splitlines()
+    assert lines.index("◆ " + data["insight"]) < lines.index("➜ Giyim'de kampanya test edin.") < lines.index("⚠ Yalnızca 2 kategori var.")
 
 
 def test_compose_summary_skips_empty_parts():
     assert compose_summary("Başlık.", [], "") == "Başlık."
+    assert compose_summary("Başlık.", [], "", " ", ["", " "]) == "Başlık."
+
+
+def test_summary_prompt_allows_analysis_only_in_its_own_fields():
+    from insightflow.summary import SUMMARY_PROMPT, summary_prompt
+
+    assert "insight" in SUMMARY_PROMPT and "recommendations" in SUMMARY_PROMPT
+    assert "YASAK" not in SUMMARY_PROMPT
+    assert "insight and recommendations in English" in summary_prompt("en")
 
 
 def test_summary_facts_category_shares():

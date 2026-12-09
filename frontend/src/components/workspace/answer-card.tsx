@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, BarChart3, Check, ChevronDown, ChevronRight, Compass, Copy, CornerDownRight, Lightbulb, Microscope, Database, Download, FileDown, FileSpreadsheet, Image as ImageIcon, Info, LineChart, Loader2, PieChart, Pin, PinOff, SearchX, ShieldCheck, Sparkles, Table2, Terminal, TrendingDown, TrendingUp, Unplug, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, BarChart3, Check, ChevronDown, ChevronRight, Compass, Copy, CornerDownRight, Lightbulb, Microscope, Database, Download, FileDown, FileSpreadsheet, Image as ImageIcon, Info, LineChart, Loader2, PieChart, Pin, PinOff, RefreshCw, SearchX, ShieldCheck, Sparkles, Table2, Terminal, TrendingDown, TrendingUp, Unplug, Wrench, Zap } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError, requestSummary, summaryPayload, type ChartKind } from "@/lib/api";
 import type { AskOutcome, AskStep } from "@/lib/ask";
+import type { ValueMiss } from "@/lib/data/value-miss";
 import { getAvailableChartKinds, type ChartKindOption } from "@/lib/chart-spec";
 import { downloadChartAsPng, downloadCsv } from "@/lib/export";
 import { formatInt } from "@/lib/format";
@@ -53,11 +54,14 @@ export function AnswerCard({
   datasetName,
   onStop,
   onContinue,
+  onRetryWithValues,
   isContext = false,
   parentQuestion,
   tableNames = [],
   why,
 }: {
+  /** Boş sonuçta tutmayan filtre değerleri bulunduysa: değerleri onayla paylaşıp yeniden sorma. */
+  onRetryWithValues?: (id: number) => void;
   turn: Turn;
   /** Verilirse zaman serisi yanıtlarında "Neden Değişti?" analizi sunulur. */
   why?: WhyContext;
@@ -146,7 +150,7 @@ export function AnswerCard({
       )}
 
       {outcome?.kind === "answer" && (
-        <AnswerBody question={turn.question} answer={outcome} preferredChart={turn.preferredChart} datasetName={datasetName} tableNames={tableNames} why={why} fromExplore={turn.origin === "explore"} onContinue={() => onContinue(turn.id)} />
+        <AnswerBody question={turn.question} answer={outcome} preferredChart={turn.preferredChart} datasetName={datasetName} tableNames={tableNames} why={why} fromExplore={turn.origin === "explore"} onContinue={() => onContinue(turn.id)} onRetryWithValues={onRetryWithValues && (() => onRetryWithValues(turn.id))} />
       )}
       </div>
     </article>
@@ -171,7 +175,9 @@ function AnswerBody({
   why,
   fromExplore = false,
   preferredChart,
+  onRetryWithValues,
 }: {
+  onRetryWithValues?: () => void;
   preferredChart?: ChartKind;
   question: string;
   /** Keşif kartının açıklaması zaten bulgu cümlesi; ikinci bir cevap cümlesi eklenmez. */
@@ -234,7 +240,11 @@ function AnswerBody({
       )}
 
       {empty ? (
-        <p className="text-sm text-muted-foreground">{t("Sorgu çalıştı ama koşula uyan kayıt yok. Filtreyi genişletmeyi deneyin.")}</p>
+        answer.valueMisses?.length ? (
+          <ValueMissNotice misses={answer.valueMisses} onRetry={onRetryWithValues} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("Sorgu çalıştı ama koşula uyan kayıt yok. Filtreyi genişletmeyi deneyin.")}</p>
+        )
       ) : (
         <>
           {/* Akıllı Grafik & Görünüm Değiştirici (Dynamic Chart Switcher with Heuristics) */}
@@ -345,6 +355,65 @@ function AnswerBody({
       {!empty && <ExecutiveSummary question={question} answer={answer} tableNames={tableNames} onDone={onSummary} />}
       <SqlPeek sql={answer.sql} />
     </>
+  );
+}
+
+/**
+ * Boş sonucun yerel teşhisi: model filtreye verideki yazımla tutmayan bir değer yazdı. Gerçek değerler burada
+ * yalnızca kullanıcıya gösterilir; modele, düğmeye basılırsa o sütun için gider.
+ */
+function ValueMissNotice({ misses, onRetry }: { misses: ValueMiss[]; onRetry?: () => void }) {
+  const canRetry = misses.some((m) => m.candidates.length > 0);
+  return (
+    <div role="note" data-value-miss className="flex flex-col gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
+      <p className="flex items-start gap-2.5">
+        <SearchX className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+        <span className="flex flex-col gap-0.5">
+          <span className="font-medium text-foreground">{t("Filtredeki değer verinde geçmiyor, bu yüzden sonuç boş")}</span>
+          <span className="text-xs text-muted-foreground">
+            {t("Yapay zekâ verinin satırlarını görmediği için değerin yazımını tahmin etti. Kontrol tarayıcında, kendi verinle yapıldı.")}
+          </span>
+        </span>
+      </p>
+      <ul className="flex flex-col gap-1.5 pl-6.5 text-xs">
+        {misses.map((m) => (
+          <li key={`${m.table}.${m.column}.${m.literal}`} className="flex flex-col gap-1">
+            <span className="text-foreground">
+              {rich("{column} sütununda “{value}” yok.", {
+                column: <code className="rounded bg-muted px-1 font-mono">{m.column}</code>,
+                value: m.literal,
+              })}{" "}
+              {m.candidates.length
+                ? m.complete
+                  ? t("Bu sütundaki değerler:")
+                  : t("En yakın değerler:")
+                : t("Benzer bir değer bulunamadı.")}
+            </span>
+            {m.candidates.length > 0 && (
+              <span className="flex flex-wrap gap-1">
+                {m.candidates.map((v) => (
+                  <span key={v} className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px]">{v}</span>
+                ))}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canRetry && onRetry && (
+        <div className="flex flex-wrap items-center gap-2 pl-6.5">
+          <button
+            type="button"
+            data-retry-values
+            onClick={onRetry}
+            className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+          >
+            <RefreshCw className="size-3.5" aria-hidden />
+            {t("Bu değerleri modelle paylaşıp yeniden sor")}
+          </button>
+          <span className="text-[11px] text-muted-foreground">{t("Yalnızca yukarıdaki değerler gider; satırlar gitmez.")}</span>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -669,7 +738,35 @@ function FormattedExecutiveText({ text }: { text: string }) {
   return (
     <div className="flex flex-col gap-2 text-sm leading-relaxed text-foreground">
       {lines.map((line, idx) => {
-        // Sunucu biçimi: 1. satır başlık (sorunun cevabı), "• " maddeler, "⚠ " uyarı.
+        // Sunucu biçimi: 1. satır başlık (sorunun cevabı), "• " maddeler, "◆ " analiz, "➜ " öneriler, "⚠ " uyarı.
+        if (line.trim().startsWith("◆")) {
+          return (
+            <div key={idx} data-summary-insight className="mt-1 rounded-lg border-l-2 border-outbound bg-outbound-soft/40 px-3 py-2">
+              <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-outbound">
+                <Microscope className="size-3.5" aria-hidden />
+                {t("Analiz")}
+              </p>
+              <p>{line.trim().replace(/^◆\s*/, "")}</p>
+            </div>
+          );
+        }
+        if (line.trim().startsWith("➜")) {
+          const first = !lines[idx - 1]?.trim().startsWith("➜");
+          return (
+            <div key={idx} data-summary-recommendation className="flex flex-col gap-1">
+              {first && (
+                <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  <Lightbulb className="size-3.5" aria-hidden />
+                  {t("Öneriler")}
+                </p>
+              )}
+              <p className="flex items-start gap-2 pl-1.5">
+                <ChevronRight className="mt-1 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                <span className="flex-1">{line.trim().replace(/^➜\s*/, "")}</span>
+              </p>
+            </div>
+          );
+        }
         if (line.trim().startsWith("⚠")) {
           return (
             <p key={idx} data-summary-caveat className="mt-1 flex items-start gap-2 rounded-md bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">

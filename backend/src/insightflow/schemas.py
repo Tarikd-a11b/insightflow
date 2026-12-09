@@ -184,12 +184,22 @@ class SummaryAnswer(BaseModel):
     headline: str = ""
     points: list[str] = []
     caveat: str = ""
+    insight: str = ""
+    recommendations: list[str] = []
 
 
 class LlmSummaryOutput(BaseModel):
     headline: str = Field(description="Sorunun doğrudan cevabı: en önemli sayıyı içeren tek Türkçe cümle.")
     points: list[str] = Field(description="Başlıkta olmayan, her biri somut sayı içeren 0-3 kısa Türkçe madde.")
     caveat: str = Field(description="Gerçekten varsa tek kısa Türkçe uyarı (az satır, yarım dönem, kesik sonuç); yoksa boş.")
+    insight: str = Field(
+        default="",
+        description="1-2 Türkçe cümlelik analiz: bu sonuç işletme için ne anlama geliyor; sayılar arasındaki ilişki, olası neden 'olabilir' diliyle.",
+    )
+    recommendations: list[str] = Field(
+        default_factory=list,
+        description="Tablodaki bir bulguya dayanan 1-2 somut, uygulanabilir Türkçe öneri; dayanak yoksa boş.",
+    )
 
 
 class LlmSqlOutput(BaseModel):
@@ -208,6 +218,14 @@ class LlmSummaryOutputEn(LlmSummaryOutput):
     headline: str = Field(description="The direct answer: one English sentence with the most important number.")
     points: list[str] = Field(description="0-3 short English bullets, each a new fact with a concrete number.")
     caveat: str = Field(description="One short English caveat only if real (few rows, partial period, truncated); else empty.")
+    insight: str = Field(
+        default="",
+        description="1-2 English sentences of analysis: what this result means for the business; links between numbers; a possible cause only as 'may'.",
+    )
+    recommendations: list[str] = Field(
+        default_factory=list,
+        description="1-2 concrete, actionable English recommendations, each based on a finding in the table; empty if none is supported.",
+    )
 
 
 class LlmSqlOutputEn(LlmSqlOutput):

@@ -10,6 +10,7 @@ import { demoGlossary } from "@/lib/demo";
 import { loadGlossary, relevantGlossary, saveGlossary, type GlossaryEntry } from "@/lib/glossary";
 import { suggestJoinQuestions, suggestQuestions } from "@/lib/data/questions";
 import { PRIMARY_TABLE, relationshipPayload } from "@/lib/data/tables";
+import { findValueMisses } from "@/lib/data/value-miss";
 import { countSharedValues, MAX_SHARED_VALUES, type SharedValues } from "@/lib/data/sample-values";
 import { runExplore } from "@/lib/explore";
 import { buildHistory, latestAnsweredId, type ContextTurn } from "@/lib/followup";
@@ -256,7 +257,12 @@ export function Workspace() {
     abortRef.current = controller;
     updateTurn(id, { step: { kind: "writing" } });
     try {
-      const outcome = await ask(current, q, schema, (step) => updateTurn(id, { step }), controller.signal, history);
+      let outcome = await ask(current, q, schema, (step) => updateTurn(id, { step }), controller.signal, history);
+      if (outcome.kind === "answer" && outcome.result.rows.length === 0 && ready && outcome.usesData !== false) {
+        // Boş sonuç: filtre değerleri verideki yazımla tutuyor mu, tarayıcıda yerel veriyle bakılır (modele bir şey gitmez).
+        const misses = await findValueMisses(current, outcome.sql, ready.tables).catch(() => []);
+        if (misses.length) outcome = { ...outcome, valueMisses: misses };
+      }
       updateTurn(id, { outcome, step: null });
     } catch (err) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
@@ -295,6 +301,37 @@ export function Workspace() {
       return;
     }
     void runTurn(id, q, schema, history);
+  }
+
+  /**
+   * Boş sonuçta kullanıcının onayıyla yeniden sorma: tutmayan filtre sütunlarının değerleri modele gönderilir.
+   * Sütunun tüm değerleri (az kategorili) paylaşım paneline de kalıcı eklenir; çok kategorili sütunda yalnız benzer
+   * değerler, yalnız bu istek için gider. Aynı kart, aynı takip bağlamıyla yeniden çalışır.
+   */
+  function retryWithValues(id: number) {
+    const turn = turns.find((x) => x.id === id);
+    const current = engine.current;
+    if (!turn || !ready || !current || busy || turn.outcome?.kind !== "answer" || !turn.outcome.valueMisses?.length) return;
+    const extra: SharedValues = {};
+    const persist: SharedValues = {};
+    for (const m of turn.outcome.valueMisses) {
+      if (!m.candidates.length) continue;
+      const key = m.table === PRIMARY_TABLE ? m.column : `${m.table}.${m.column}`;
+      extra[key] = [...new Set([...(extra[key] ?? []), ...m.candidates])].slice(0, MAX_SHARED_VALUES);
+      if (m.complete) persist[key] = m.candidates;
+    }
+    if (!Object.keys(extra).length) return;
+    const shared = { ...sharedValues, ...extra };
+    if (Object.keys(persist).length) setSharedValues((s) => ({ ...s, ...persist }));
+    const history = buildHistory(contextTurns, turn.parentId ?? null);
+    const schema: SchemaPayload = {
+      columns: toColumnPayload(ready.profile.columns, shared),
+      tables: extraTables.map((x) => ({ name: x.table, columns: toColumnPayload(x.columns, shared, `${x.table}.`) })),
+      relationships: relationshipPayload(ready.relationships),
+      glossary: relevantGlossary(glossary, turn.question, history),
+    };
+    updateTurn(id, { outcome: null, step: { kind: "writing" } });
+    void runTurn(id, turn.question, schema, history);
   }
 
   async function explore() {
@@ -911,6 +948,7 @@ export function Workspace() {
                       why={why}
                       onStop={stop}
                       onContinue={continueFrom}
+                      onRetryWithValues={busy ? undefined : retryWithValues}
                       isContext={turn.id === contextId}
                       parentQuestion={turn.parentId === undefined ? undefined : turns.find((p) => p.id === turn.parentId)?.question}
                     />

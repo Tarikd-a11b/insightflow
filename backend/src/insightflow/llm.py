@@ -50,6 +50,8 @@ Veri:
 - Bir sütunda `values` alanı varsa bu, o sütunun olası değerlerinin TAM listesidir (kullanıcı paylaşmayı seçti).
   Filtrelerde bu değerleri birebir yazımıyla kullan (= veya IN); listede olmayan bir değer uydurma. Örneğin
   islem_turu için values ["Gelir", "Gider"] ise net kâr = gelirler toplamı eksi giderler toplamıdır.
+  Soru değeri başka bir dilde veya farklı adla söyleyebilir; listedeki karşılığını seç (ör. "kredi kartı" → "Card",
+  "amerikano" → "Americano"). Listede aynı değerin farklı yazımları varsa (Latte, LATTE, latte) hepsini kapsa.
 
 Kurallar:
 - Yalnızca SELECT (gerekirse WITH) yaz. Tek ifade. INSERT/UPDATE/DELETE/CREATE/COPY/ATTACH/SET/PRAGMA yasak.

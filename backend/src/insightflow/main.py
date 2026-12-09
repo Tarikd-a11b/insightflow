@@ -142,11 +142,14 @@ async def summarize(body: SummaryRequest, summarizer: Summarizer = Depends(get_s
     except LlmUnavailableError as err:
         raise HTTPException(502, _msg(body.language, *UNAVAILABLE)) from err
     points = [p.strip() for p in out.points if p.strip()][:3]
+    recommendations = [r.strip() for r in out.recommendations if r.strip()][:2]
     return SummaryAnswer(
-        summary=compose_summary(out.headline, points, out.caveat),
+        summary=compose_summary(out.headline, points, out.caveat, out.insight, recommendations),
         headline=out.headline.strip(),
         points=points,
         caveat=out.caveat.strip(),
+        insight=out.insight.strip(),
+        recommendations=recommendations,
     )
 
 

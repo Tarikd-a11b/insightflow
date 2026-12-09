@@ -274,7 +274,11 @@ export async function buildReport(items: ReportItem[], options: ReportOptions = 
 
     if (item.summary) {
       doc.setFont(FONT, "normal").setFontSize(10);
-      const lines: string[] = doc.splitTextToSize(item.summary, CONTENT_W - 6);
+      // PDF fontunda ◆/➜ glifi yok: analiz ve öneri satırlarının önekleri kelimeye çevrilir.
+      const summaryText = item.summary
+        .replace(/^◆\s*/gm, `${t("Analiz")}: `)
+        .replace(/^➜\s*/gm, `${t("Öneri")}: `);
+      const lines: string[] = doc.splitTextToSize(summaryText, CONTENT_W - 6);
       const h = 6 + lines.length * 4.6;
       cur.ensure(h + 2);
       doc.setFillColor(...OUTBOUND);

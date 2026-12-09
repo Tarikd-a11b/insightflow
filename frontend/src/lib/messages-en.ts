@@ -53,6 +53,15 @@ export const EN: Record<string, string> = {
   "Otomatik EDA Keşif Analizi • Model Kullanılmadı": "Automatic exploratory analysis • No AI model used",
   "Nasıl hesaplandı:": "How it was calculated:",
   "Sorgu çalıştı ama koşula uyan kayıt yok. Filtreyi genişletmeyi deneyin.": "The query ran, but no records match. Try widening the filter.",
+  "Filtredeki değer verinde geçmiyor, bu yüzden sonuç boş": "The filter value doesn't appear in your data, so the result is empty",
+  "Yapay zekâ verinin satırlarını görmediği için değerin yazımını tahmin etti. Kontrol tarayıcında, kendi verinle yapıldı.":
+    "The AI can't see your rows, so it guessed how the value is spelled. This check ran in your browser, on your own data.",
+  "{column} sütununda “{value}” yok.": "“{value}” is not in the {column} column.",
+  "Bu sütundaki değerler:": "Values in this column:",
+  "En yakın değerler:": "Closest values:",
+  "Benzer bir değer bulunamadı.": "No similar value found.",
+  "Bu değerleri modelle paylaşıp yeniden sor": "Share these values with the model and ask again",
+  "Yalnızca yukarıdaki değerler gider; satırlar gitmez.": "Only the values above are sent; no rows.",
   "Görselleştirme Seçimi": "Chart type",
   "{chart} Grafiğine Geç": "Switch to {chart} chart",
   "Takip sorusu": "Follow-up question",
@@ -85,6 +94,9 @@ export const EN: Record<string, string> = {
   "Yönetici özeti yazılıyor…": "Writing the executive summary…",
   "YÖNETİCİ İÇGÖRÜSÜ • Modele {n} satırlık toplu sonuç iletildi": "EXECUTIVE INSIGHT • {n} aggregated rows were sent to the model",
   "Yönetici özeti": "Executive summary",
+  "Analiz": "Analysis",
+  "Öneriler": "Recommendations",
+  "Öneri": "Recommendation",
 
   // Veri seti seçici
   "Tarayıcıda çalışan veritabanı": "Database runs in your browser",
