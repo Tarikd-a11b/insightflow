@@ -10,6 +10,7 @@ import { demoGlossary } from "@/lib/demo";
 import { loadGlossary, relevantGlossary, saveGlossary, type GlossaryEntry } from "@/lib/glossary";
 import { suggestJoinQuestions, suggestQuestions } from "@/lib/data/questions";
 import { PRIMARY_TABLE, relationshipPayload } from "@/lib/data/tables";
+import { isDateAxis } from "@/lib/data/profile";
 import { findValueMisses } from "@/lib/data/value-miss";
 import { countSharedValues, MAX_SHARED_VALUES, type SharedValues } from "@/lib/data/sample-values";
 import { runExplore } from "@/lib/explore";
@@ -538,7 +539,7 @@ export function Workspace() {
 
   const openFixes = openFixCount(dataHealth, healthFixes);
   const previewResult = ready.previews[shownTable?.table ?? PRIMARY_TABLE] ?? ready.preview;
-  const timeColumn = ready.profile.columns.find((c) => c.kind === "temporal" && c.min && c.max);
+  const timeColumn = ready.profile.columns.find((c) => isDateAxis(c) && c.min && c.max);
   const timeRange = timeColumn ? `${timeColumn.min!.slice(0, 10)} – ${timeColumn.max!.slice(0, 10)}` : null;
 
   const navGroups: { title: string; items: { key: View; label: string; icon: typeof Compass; badge?: string; warn?: boolean }[] }[] = [

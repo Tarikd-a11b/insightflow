@@ -8,6 +8,14 @@ export function quoteIdent(name: string): string {
 const NUMERIC = /^(TINYINT|SMALLINT|INTEGER|BIGINT|HUGEINT|UTINYINT|USMALLINT|UINTEGER|UBIGINT|UHUGEINT|FLOAT|DOUBLE|REAL|DECIMAL)/;
 const TEMPORAL = /^(DATE|TIME|TIMESTAMP)/;
 
+/**
+ * Tarih ekseni olabilecek zaman sütunu: DATE/TIMESTAMP. Yalnız gün içi saat (TIME) "temporal" sayılır ama
+ * takvim ekseni değildir; aylık trend, "neden değişti" ve pano onu tarih gibi kullanmamalı.
+ */
+export function isDateAxis(c: { kind: ColumnKind; type: string }): boolean {
+  return c.kind === "temporal" && !/^TIME(?!STAMP)/i.test(c.type);
+}
+
 export function classifyType(duckdbType: string): ColumnKind {
   const t = duckdbType.toUpperCase();
   if (NUMERIC.test(t)) return "numeric";

@@ -60,8 +60,25 @@ async function csvOptions(conn: duckdb.AsyncDuckDBConnection, fileName: string):
   }
 }
 
-function toPlain(value: unknown, typeId: Type): unknown {
+/** Arrow TIME birimi → saniyeye bölen (SECOND, MILLISECOND, MICROSECOND, NANOSECOND). */
+const TIME_DIVISOR = [1, 1e3, 1e6, 1e9];
+
+/**
+ * Gün içi saat (TIME) Arrow'dan gece yarısından beri geçen süre olarak gelir (DuckDB'de mikrosaniye):
+ * çevrilmezse 07:17 tabloda "26.220.000.000" görünür. Saniye yoksa SS:DD, varsa SS:DD:ss.
+ */
+export function formatTimeOfDay(value: number, unit: number): string {
+  const total = Math.round(value / (TIME_DIVISOR[unit] ?? 1e6));
+  const h = Math.floor(total / 3600) % 24;
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return sec ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(h)}:${pad(m)}`;
+}
+
+function toPlain(value: unknown, typeId: Type, unit = 2): unknown {
   if (value === null || value === undefined) return null;
+  if (typeId === Type.Time && (typeof value === "number" || typeof value === "bigint")) return formatTimeOfDay(Number(value), unit);
   if (typeof value === "bigint") return Number(value);
   if (typeId === Type.Date || typeId === Type.Timestamp) {
     const d = value instanceof Date ? value : new Date(value as number);
@@ -71,11 +88,11 @@ function toPlain(value: unknown, typeId: Type): unknown {
   return value;
 }
 
-function tableToResult(table: Table, ms: number): QueryResult {
+export function tableToResult(table: Table, ms: number): QueryResult {
   const fields = table.schema.fields;
   const rows = table.toArray().map((row) => {
     const obj: Record<string, unknown> = {};
-    for (const f of fields) obj[f.name] = toPlain(row[f.name], f.typeId);
+    for (const f of fields) obj[f.name] = toPlain(row[f.name], f.typeId, (f.type as { unit?: number }).unit);
     return obj;
   });
   return { columns: fields.map((f) => f.name), rows, ms };

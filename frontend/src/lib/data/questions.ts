@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { isDateAxis } from "./profile";
 import type { ColumnProfile } from "./types";
 
 // İş verisinde "asıl ölçü" olmaya aday sütun adları (Türkçe + İngilizce). Toplanabilir tutarlar,
@@ -36,7 +37,7 @@ export function rankColumns(columns: ColumnProfile[]): RankedColumns {
   const usable = columns.filter((c) => !c.identifier);
   return {
     measures: usable.filter((c) => c.kind === "numeric").sort((a, b) => measureScore(b) - measureScore(a)),
-    dates: usable.filter((c) => c.kind === "temporal"),
+    dates: usable.filter(isDateAxis),
     flags: usable.filter((c) => c.kind === "boolean"),
     dims: usable.filter((c) => c.kind === "text" && c.categorical).sort((a, b) => dimensionScore(b) - dimensionScore(a)),
   };

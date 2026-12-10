@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildChartSpec, getAvailableChartKinds, isRate, MAX_SERIES } from "./chart-spec";
+import { buildChartSpec, columnRoles, getAvailableChartKinds, isRate, MAX_SERIES } from "./chart-spec";
 import type { QueryResult } from "./data/types";
 
 const result = (columns: string[], rows: unknown[][]): QueryResult => ({
@@ -125,5 +125,25 @@ describe("isRate", () => {
     const r = result(["indirim", "iade_orani"], [[0.1, 0.14]]);
     expect(isRate(r, "indirim")).toBe(false);
     expect(isRate(r, "iade_orani")).toBe(true);
+  });
+});
+
+describe("dönem numarası sütunu", () => {
+  const hourly = {
+    columns: ["saat", "satis_adedi"],
+    rows: [7, 8, 9, 13, 21].map((h, i) => ({ saat: h, satis_adedi: [8, 19, 21, 25, 1][i] * 1000 })),
+    ms: 0,
+  };
+
+  it("saat numarası sayı değil etiket sayılır: dağılım yerine sütun grafik, sıra korunur", () => {
+    expect(columnRoles(hourly)).toEqual({ saat: "category", satis_adedi: "number" });
+    const spec = buildChartSpec("scatter", hourly);
+    expect(spec.kind).toBe("bar");
+    if (spec.kind === "bar") expect(spec.categories).toEqual(["7", "8", "9", "13", "21"]);
+  });
+
+  it("tek sayı sütunu ya da adı dönem olmayan sütun değişmez", () => {
+    expect(columnRoles({ columns: ["saat"], rows: [{ saat: 7 }, { saat: 8 }], ms: 0 }).saat).toBe("number");
+    expect(columnRoles({ columns: ["fiyat", "adet"], rows: [{ fiyat: 1, adet: 2 }, { fiyat: 2, adet: 3 }], ms: 0 }).fiyat).toBe("number");
   });
 });

@@ -1,6 +1,7 @@
 import { describeResult } from "./answer-text";
 import type { ChartKind } from "./api";
 import type { DataEngine } from "./data/engine";
+import { isDateAxis } from "./data/profile";
 import { PRIMARY_TABLE } from "./data/tables";
 import type { DatasetProfile, QueryResult, TableProfile } from "./data/types";
 import { pinStore, type Pin } from "./pins";
@@ -25,7 +26,7 @@ export async function generateAutoDashboard(
   const cols = profile.columns;
 
   const numerics = cols.filter((c) => c.kind === "numeric" && !c.identifier);
-  const temporals = cols.filter((c) => c.kind === "temporal");
+  const temporals = cols.filter(isDateAxis);
   const categoricals = cols.filter((c) => (c.kind === "text" || c.kind === "other") && !c.identifier && c.distinct <= 50);
 
   // Ana ölçü: önce parasal/hacim adı taşıyan sütun (ilk sayısal sütun çoğu zaman "adet" gibi ikincil bir sayıdır).

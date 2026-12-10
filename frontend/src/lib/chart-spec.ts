@@ -29,6 +29,7 @@ export type ChartSpec =
   | { kind: "table" };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$/;
+const PERIOD_NAME = /^(saat|saati|hour|hr|ay|ayi|ayı|month|gun|gün|gunu|günü|day|dow|weekday|hafta|haftasi|haftası|week|yil|yıl|yili|yılı|year|ceyrek|çeyrek|quarter|qtr)(_?(no|num|number|of_day|of_week|of_year))?$|^(order|satis|satış|siparis|sipariş)_(saat|saati|hour|ay|month|gun|gün|day|yil|yıl|year)$/i;
 const RATE_NAME = /(oran|orani|oranı|rate|ratio|yuzde|yüzde|pay|share|percent)/i;
 
 export function columnRoles(result: QueryResult): Record<string, ColumnRole> {
@@ -38,6 +39,19 @@ export function columnRoles(result: QueryResult): Record<string, ColumnRole> {
     if (values.length > 0 && values.every((v) => typeof v === "number")) roles[col] = "number";
     else if (values.length > 0 && values.every((v) => typeof v === "string" && ISO_DATE.test(v))) roles[col] = "time";
     else roles[col] = "category";
+  }
+  // Dönem numarası (saat 7–21, ay 1–12, yıl 2025…) sayı olarak gelir ama ölçü değil, sıralı etikettir: sayı sayılırsa
+  // "saatlere göre satış" dağılım grafiği ve anlamsız bir korelasyon cümlesi olur. Başka bir ölçü varsa kategoriye çevrilir.
+  const numbers = result.columns.filter((c) => roles[c] === "number");
+  if (numbers.length >= 2 && result.rows.length >= 2) {
+    for (const col of numbers) {
+      if (!PERIOD_NAME.test(col)) continue;
+      const values = result.rows.map((r) => r[col]);
+      if (values.every((v) => typeof v === "number" && Number.isInteger(v)) && new Set(values).size === values.length) {
+        roles[col] = "category";
+        break;
+      }
+    }
   }
   return roles;
 }
