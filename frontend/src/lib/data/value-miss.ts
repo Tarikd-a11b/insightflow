@@ -13,7 +13,7 @@ export interface ValueMiss {
   column: string;
   /** Modelin filtreye yazdığı değer (LIKE jokerleri temizlenmiş). */
   literal: string;
-  /** Sütunun değerleri: az kategorili sütunda hepsi (sıklık sırasıyla), değilse sabite en çok benzeyenler. */
+  /** Sütunun değerleri: az kategorili sütunda hepsi (sıklık sırasıyla), değilse sabite en çok benzeyen 12 değer. */
   candidates: string[];
   /** true: `candidates` sütunun tüm değerleri (paylaşım panelindeki gibi kalıcı paylaşılabilir). */
   complete: boolean;
@@ -31,8 +31,8 @@ interface Runner {
 const sqlString = (text: string) => `'${text.replace(/'/g, "''")}'`;
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Benzer sayılacak en düşük Jaro-Winkler benzerliği (çok kategorili sütunlarda aday seçimi). */
-const MIN_SIMILARITY = 0.75;
+// Çok kategorili sütunda eşik yok: en benzer değerler her zaman gösterilir. Başka dildeki ad ("kruvasan" ↔
+// Croissant) yazımca uzak kalabilir; doğru karşılığı seçmek modele bırakılır, kullanıcı listeyi önce görür.
 
 interface Literal {
   value: string;
@@ -105,7 +105,6 @@ export async function findValueMisses(runner: Runner, sql: string, tables: MissT
         )
       : await runner.query(
           `SELECT v FROM (SELECT DISTINCT ${c}::VARCHAR AS v FROM ${quoteIdent(table)} WHERE ${c} IS NOT NULL)
-           WHERE jaro_winkler_similarity(lower(trim(v)), lower(${sqlString(lit.value)})) >= ${MIN_SIMILARITY}
            ORDER BY jaro_winkler_similarity(lower(trim(v)), lower(${sqlString(lit.value)})) DESC, v LIMIT ${MAX_SHARED_VALUES}`,
         );
     const candidates = normalizeValues(res.rows.map((r) => r.v));

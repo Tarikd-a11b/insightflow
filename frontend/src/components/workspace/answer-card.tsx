@@ -11,7 +11,7 @@ import { formatInt } from "@/lib/format";
 import { pinStore } from "@/lib/pins";
 import type { ReportItem } from "@/lib/report";
 import { cn } from "@/lib/utils";
-import { describeResult } from "@/lib/answer-text";
+import { describeMeasures, describeResult } from "@/lib/answer-text";
 import { whyTarget } from "@/lib/why";
 import { ResultView } from "./result-view";
 import { WhyPanel, type WhyContext } from "./why-panel";
@@ -204,6 +204,7 @@ function AnswerBody({
   const target = useMemo(() => (why ? whyTarget(answer.result) : null), [why, answer.result]);
   const resultRef = useRef<HTMLDivElement>(null);
   const empty = answer.result.rows.length === 0;
+  const measures = useMemo(() => (fromExplore || empty ? [] : describeMeasures(answer.sql)), [fromExplore, empty, answer.sql]);
   const answerText = useMemo(
     () => (fromExplore ? null : describeResult(answer.result, answer.limited && answer.result.rows.length >= 1000)),
     [fromExplore, answer.result, answer.limited],
@@ -237,6 +238,17 @@ function AnswerBody({
         </p>
       ) : (
         <p className="text-sm leading-relaxed text-foreground/90">{answer.explanation}</p>
+      )}
+      {measures.length > 0 && (
+        <p data-measures className="-mt-2 text-xs leading-relaxed text-muted-foreground">
+          <span className="font-medium">{t("Ölçü:")}</span>{" "}
+          {measures.map((m, i) => (
+            <span key={m.name}>
+              {i > 0 && " · "}
+              <span className="text-foreground/80">{m.name}</span> = {m.description}
+            </span>
+          ))}
+        </p>
       )}
 
       {empty ? (
@@ -362,6 +374,19 @@ function AnswerBody({
  * Boş sonucun yerel teşhisi: model filtreye verideki yazımla tutmayan bir değer yazdı. Gerçek değerler burada
  * yalnızca kullanıcıya gösterilir; modele, düğmeye basılırsa o sütun için gider.
  */
+/** Aynı sütundaki birden çok tutmayan değer tek satırda gösterilir; adaylar birleştirilir. */
+function groupMisses(misses: ValueMiss[]) {
+  const groups = new Map<string, { table: string; column: string; literals: string[]; candidates: string[]; complete: boolean }>();
+  for (const m of misses) {
+    const key = `${m.table}.${m.column}`;
+    const g = groups.get(key) ?? { table: m.table, column: m.column, literals: [], candidates: [], complete: m.complete };
+    g.literals.push(m.literal);
+    for (const v of m.candidates) if (!g.candidates.includes(v)) g.candidates.push(v);
+    groups.set(key, g);
+  }
+  return [...groups.values()];
+}
+
 function ValueMissNotice({ misses, onRetry }: { misses: ValueMiss[]; onRetry?: () => void }) {
   const canRetry = misses.some((m) => m.candidates.length > 0);
   return (
@@ -376,22 +401,18 @@ function ValueMissNotice({ misses, onRetry }: { misses: ValueMiss[]; onRetry?: (
         </span>
       </p>
       <ul className="flex flex-col gap-1.5 pl-6.5 text-xs">
-        {misses.map((m) => (
-          <li key={`${m.table}.${m.column}.${m.literal}`} className="flex flex-col gap-1">
+        {groupMisses(misses).map((g) => (
+          <li key={`${g.table}.${g.column}`} className="flex flex-col gap-1">
             <span className="text-foreground">
-              {rich("{column} sütununda “{value}” yok.", {
-                column: <code className="rounded bg-muted px-1 font-mono">{m.column}</code>,
-                value: m.literal,
+              {rich("{column} sütununda {values} yok.", {
+                column: <code className="rounded bg-muted px-1 font-mono">{g.column}</code>,
+                values: g.literals.map((l) => `“${l}”`).join(", "),
               })}{" "}
-              {m.candidates.length
-                ? m.complete
-                  ? t("Bu sütundaki değerler:")
-                  : t("En yakın değerler:")
-                : t("Benzer bir değer bulunamadı.")}
+              {g.candidates.length ? (g.complete ? t("Bu sütundaki değerler:") : t("En yakın değerler:")) : t("Benzer bir değer bulunamadı.")}
             </span>
-            {m.candidates.length > 0 && (
+            {g.candidates.length > 0 && (
               <span className="flex flex-wrap gap-1">
-                {m.candidates.map((v) => (
+                {g.candidates.map((v) => (
                   <span key={v} className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px]">{v}</span>
                 ))}
               </span>

@@ -89,6 +89,13 @@ describe("findValueMisses", () => {
     expect(misses[0].candidates.slice(0, 2).sort()).toEqual(["Americano", "americano"]);
   });
 
+  it("yazımca uzak, başka dildeki ad için de en yakın değerleri verir (kruvasan ↔ Croissant)", async () => {
+    const sql = "SELECT channel FROM data WHERE product ILIKE '%kruvasan%'";
+    const [miss] = await findValueMisses(runner, sql, [{ table: "data", columns: [col("product", "text", 40)] }]);
+    expect(miss.candidates).toContain("Croissant");
+    expect(miss.candidates.length).toBeLessThanOrEqual(12);
+  });
+
   it("büyük/küçük harf farkı veya kısmi eşleşme ıska sayılmaz", async () => {
     const sql = "SELECT * FROM data WHERE product = 'latte' OR product ILIKE '%croiss%'";
     expect(await findValueMisses(runner, sql, tables)).toEqual([]);

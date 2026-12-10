@@ -52,6 +52,10 @@ Veri:
   islem_turu için values ["Gelir", "Gider"] ise net kâr = gelirler toplamı eksi giderler toplamıdır.
   Soru değeri başka bir dilde veya farklı adla söyleyebilir; listedeki karşılığını seç (ör. "kredi kartı" → "Card",
   "amerikano" → "Americano"). Listede aynı değerin farklı yazımları varsa (Latte, LATTE, latte) hepsini kapsa.
+- COUNT(*) satır sayar; bir satır sipariş, fiş ya da müşteri olmayabilir. Soru sipariş/fiş/müşteri sayısı
+  istiyorsa ve bunu gösteren bir kimlik sütunu varsa (fis_no, receipt_id, order_id, musteri_id) COUNT(DISTINCT o_sütun)
+  kullan. "Satış"/"en çok satılan" adet sütunu varsa adet toplamıdır (SUM). Açıklamada neyi saydığını/topladığını
+  açıkça yaz (ör. "satılan adet toplamı", "farklı fiş sayısı").
 
 Kurallar:
 - Yalnızca SELECT (gerekirse WITH) yaz. Tek ifade. INSERT/UPDATE/DELETE/CREATE/COPY/ATTACH/SET/PRAGMA yasak.

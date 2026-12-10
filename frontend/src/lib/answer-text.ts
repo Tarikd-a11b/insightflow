@@ -21,14 +21,17 @@ function fmt(result: QueryResult, col: string, v: number): string {
   return isRate(result, col) ? pct.format(v) : fmtNum(v);
 }
 
-function kpiAnswer(result: QueryResult, numbers: string[]): string | null {
+/** Tek satır: sayıların yanında satırın adı da söylenir ("Cheese toast — Toplam adet: 3.436"); yoksa cevap eksik kalır. */
+function kpiAnswer(result: QueryResult, numbers: string[], labels: string[] = []): string | null {
   const row = result.rows[0];
+  const keys = labels.map((c) => row[c]).filter((v) => v !== null && v !== undefined && v !== "").map(String).slice(0, 3);
   const parts = numbers
     .map((c) => ({ c, v: toNum(row[c]) }))
     .filter((p): p is { c: string; v: number } => p.v !== null)
     .slice(0, 4)
     .map((p) => `${humanize(p.c)}: ${fmt(result, p.c, p.v)}`);
-  return parts.length > 0 ? `${parts.join(" · ")}.` : null;
+  if (parts.length === 0) return null;
+  return keys.length ? `${keys.join(", ")} — ${parts.join(" · ")}.` : `${parts.join(" · ")}.`;
 }
 
 function rankingAnswer(result: QueryResult, dim: string, value: string, partial = false): string | null {
@@ -95,7 +98,7 @@ export function describeResult(result: QueryResult, partial = false): string | n
   const cats = of("category");
   if (numbers.length === 0) return null;
 
-  if (result.rows.length === 1) return kpiAnswer(result, numbers);
+  if (result.rows.length === 1) return kpiAnswer(result, numbers, [...cats, ...times]);
   if (times.length === 1 && cats.length === 0) return trendAnswer(result, times[0], numbers[0]);
   if (times.length === 1 && cats.length === 1) return latestLeaderAnswer(result, times[0], cats[0], numbers[0]);
   const labels = [...cats, ...times];
@@ -122,4 +125,60 @@ export function pearson(xs: (number | null)[], ys: (number | null)[]): number | 
     syy += (y - my) ** 2;
   }
   return sxx === 0 || syy === 0 ? null : sxy / Math.sqrt(sxx * syy);
+}
+
+export interface Measure {
+  /** Sonuç sütununun adı (takma ad); yoksa ifadenin kendisi. */
+  name: string;
+  description: string;
+}
+
+const AGGREGATES = /\b(count|sum|avg|mean|median|min|max)\s*\(/gi;
+
+function unquote(id: string): string {
+  return id.startsWith('"') ? id.slice(1, -1).replace(/""/g, '"') : id;
+}
+
+/**
+ * Sorgunun neyi saydığı/topladığı, SQL'den kuralla okunur (model çağrısı yok). "Sipariş sayısı" adlı bir sütun
+ * aslında satır sayıyor olabilir: COUNT(*) bir satış kalemini, COUNT(DISTINCT fis_no) bir siparişi sayar.
+ * Takma adı olan toplamalar gösterilir (sonuçta görünen sütunlar); hiç yoksa ilk toplama.
+ */
+export function describeMeasures(sql: string): Measure[] {
+  const found: (Measure & { aliased: boolean })[] = [];
+  for (const m of sql.matchAll(AGGREGATES)) {
+    const fn = m[1].toLowerCase();
+    const open = (m.index ?? 0) + m[0].length;
+    let depth = 1;
+    let i = open;
+    for (; i < sql.length && depth > 0; i++) {
+      if (sql[i] === "(") depth++;
+      else if (sql[i] === ")") depth--;
+    }
+    if (depth !== 0) continue;
+    const inner = sql.slice(open, i - 1).trim();
+    const rest = sql.slice(i);
+    if (/^\s*(over|filter)\b/i.test(rest)) continue; // pencere/filtreli ifadelerde açıklama yanıltıcı olabilir
+    const alias = /^\s*(?:as\s+)?("(?:[^"]|"")+"|[A-Za-z_À-ɏ][\wÀ-ɏ]*)/i.exec(rest);
+    const aliasName = alias && !/^(from|where|group|order|having|limit|and|or|as|desc|asc|end|then|else|when)$/i.test(alias[1]) ? unquote(alias[1]) : null;
+    const distinct = /^distinct\s+/i.test(inner);
+    const arg = inner.replace(/^distinct\s+/i, "").replace(/"/g, "");
+    let description: string;
+    if (fn === "count") {
+      description =
+        arg === "*" || arg === "1"
+          ? t("satır (kayıt) sayısı; her satır bir kayıttır, sipariş ya da müşteri olmayabilir")
+          : distinct
+            ? t("farklı {col} sayısı", { col: arg })
+            : t("{col} dolu olan satır sayısı", { col: arg });
+    } else {
+      const word = { sum: t("toplamı"), avg: t("ortalaması"), mean: t("ortalaması"), median: t("medyanı"), min: t("en küçüğü"), max: t("en büyüğü") }[fn] ?? fn;
+      description = `${arg} ${word}`;
+    }
+    found.push({ name: aliasName ? humanize(aliasName) : `${fn.toUpperCase()}(${inner})`, description, aliased: aliasName !== null });
+  }
+  const aliased = found.filter((f) => f.aliased);
+  const list = aliased.length ? aliased : found.slice(0, 1);
+  const seen = new Set<string>();
+  return list.filter((f) => !seen.has(f.name) && seen.add(f.name)).slice(0, 4).map(({ name, description }) => ({ name, description }));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueryResult } from "./data/types";
-import { describeResult, pearson } from "./answer-text";
+import { describeMeasures, describeResult, pearson } from "./answer-text";
 
 const result = (columns: string[], rows: unknown[][]): QueryResult => ({
   columns,
@@ -59,5 +59,29 @@ describe("pearson", () => {
   it("sabit seride null döner", () => {
     expect(pearson([1, 1, 1], [1, 2, 3])).toBeNull();
     expect(pearson([1, 2, 3], [3, 2, 1])).toBeCloseTo(-1);
+  });
+});
+
+describe("tek satırlık cevapta ad", () => {
+  it("sayının yanında satırın adını söyler", () => {
+    const result = { columns: ["product", "toplam_satis_adedi"], rows: [{ product: "Cheese toast", toplam_satis_adedi: 3436 }], ms: 0 };
+    expect(describeResult(result)).toMatch(/^Cheese toast — Toplam satis adedi: 3\.436\.$/);
+  });
+});
+
+describe("describeMeasures", () => {
+  it("COUNT(*) satır sayısıdır, COUNT(DISTINCT) farklı değer, SUM toplam", () => {
+    const m = describeMeasures(
+      `SELECT category, COUNT(*) AS siparis_sayisi, COUNT(DISTINCT receipt_id) AS "Fiş", SUM(quantity * unit_price) AS ciro FROM data GROUP BY 1 ORDER BY COUNT(*) DESC`,
+    );
+    expect(m.map((x) => x.name)).toEqual(["Siparis sayisi", "Fiş", "Ciro"]);
+    expect(m[0].description).toMatch(/^satır \(kayıt\) sayısı/);
+    expect(m[1].description).toBe("farklı receipt_id sayısı");
+    expect(m[2].description).toBe("quantity * unit_price toplamı");
+  });
+
+  it("takma ad yoksa ilk toplamayı, toplama yoksa hiçbir şeyi göstermez", () => {
+    expect(describeMeasures("SELECT SUM(x) FROM data")).toEqual([{ name: "SUM(x)", description: "x toplamı" }]);
+    expect(describeMeasures("SELECT a, b FROM data")).toEqual([]);
   });
 });
