@@ -127,6 +127,15 @@ export function pearson(xs: (number | null)[], ys: (number | null)[]): number | 
   return sxx === 0 || syy === 0 ? null : sxy / Math.sqrt(sxx * syy);
 }
 
+/**
+ * Sonuç fiilen boş mu: hiç satır yok, ya da GROUP BY'sız toplama hiçbir satırı tutmadığı için tek satır ve tüm
+ * değerleri NULL (SUM/AVG boş kümede NULL döner; tabloda yalnız "—" görünürdü).
+ */
+export function isEmptyResult(result: QueryResult): boolean {
+  if (result.rows.length === 0) return true;
+  return result.rows.length === 1 && Object.values(result.rows[0]).every((v) => v === null || v === undefined);
+}
+
 export interface Measure {
   /** Sonuç sütununun adı (takma ad); yoksa ifadenin kendisi. */
   name: string;
@@ -178,7 +187,8 @@ export function describeMeasures(sql: string): Measure[] {
     found.push({ name: aliasName ? humanize(aliasName) : `${fn.toUpperCase()}(${inner})`, description, aliased: aliasName !== null });
   }
   const aliased = found.filter((f) => f.aliased);
-  const list = aliased.length ? aliased : found.slice(0, 1);
+  // Takma adsız tek toplama gösterilir; birden çoksa (ör. SUM(kâr) / SUM(ciro) * 100) ilki sonucun ne olduğunu anlatmaz.
+  const list = aliased.length ? aliased : found.length === 1 ? found : [];
   const seen = new Set<string>();
   return list.filter((f) => !seen.has(f.name) && seen.add(f.name)).slice(0, 4).map(({ name, description }) => ({ name, description }));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueryResult } from "./data/types";
-import { describeMeasures, describeResult, pearson } from "./answer-text";
+import { describeMeasures, describeResult, isEmptyResult, pearson } from "./answer-text";
 
 const result = (columns: string[], rows: unknown[][]): QueryResult => ({
   columns,
@@ -83,5 +83,15 @@ describe("describeMeasures", () => {
   it("takma ad yoksa ilk toplamayı, toplama yoksa hiçbir şeyi göstermez", () => {
     expect(describeMeasures("SELECT SUM(x) FROM data")).toEqual([{ name: "SUM(x)", description: "x toplamı" }]);
     expect(describeMeasures("SELECT a, b FROM data")).toEqual([]);
+    // Takma adsız oran: içteki ilk SUM sonucu anlatmaz, ölçü satırı çıkmaz.
+    expect(describeMeasures("SELECT SUM(a - b) / SUM(a) * 100 FROM data")).toEqual([]);
+  });
+
+  it("isEmptyResult: satırsız ya da tek satırı tamamen NULL olan sonuç boştur", () => {
+    const r = (rows: Record<string, unknown>[]) => ({ columns: [], rows }) as unknown as Parameters<typeof isEmptyResult>[0];
+    expect(isEmptyResult(r([]))).toBe(true);
+    expect(isEmptyResult(r([{ ortalama_kar: null }]))).toBe(true);
+    expect(isEmptyResult(r([{ ortalama_kar: 0 }]))).toBe(false);
+    expect(isEmptyResult(r([{ a: null }, { a: null }]))).toBe(false);
   });
 });

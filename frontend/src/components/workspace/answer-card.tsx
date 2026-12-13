@@ -11,7 +11,7 @@ import { formatInt } from "@/lib/format";
 import { pinStore } from "@/lib/pins";
 import type { ReportItem } from "@/lib/report";
 import { cn } from "@/lib/utils";
-import { describeMeasures, describeResult } from "@/lib/answer-text";
+import { describeMeasures, describeResult, isEmptyResult } from "@/lib/answer-text";
 import { whyTarget } from "@/lib/why";
 import { ResultView } from "./result-view";
 import { WhyPanel, type WhyContext } from "./why-panel";
@@ -203,11 +203,11 @@ function AnswerBody({
   const [whyOpen, setWhyOpen] = useState(false);
   const target = useMemo(() => (why ? whyTarget(answer.result) : null), [why, answer.result]);
   const resultRef = useRef<HTMLDivElement>(null);
-  const empty = answer.result.rows.length === 0;
+  const empty = isEmptyResult(answer.result);
   const measures = useMemo(() => (fromExplore || empty ? [] : describeMeasures(answer.sql)), [fromExplore, empty, answer.sql]);
   const answerText = useMemo(
-    () => (fromExplore ? null : describeResult(answer.result, answer.limited && answer.result.rows.length >= 1000)),
-    [fromExplore, answer.result, answer.limited],
+    () => (fromExplore || empty ? null : describeResult(answer.result, answer.limited && answer.result.rows.length >= 1000)),
+    [fromExplore, empty, answer.result, answer.limited],
   );
 
   function onSummary(text: string) {

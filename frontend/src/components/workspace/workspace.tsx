@@ -12,6 +12,7 @@ import { suggestJoinQuestions, suggestQuestions } from "@/lib/data/questions";
 import { PRIMARY_TABLE, relationshipPayload } from "@/lib/data/tables";
 import { isDateAxis } from "@/lib/data/profile";
 import { findValueMisses } from "@/lib/data/value-miss";
+import { isEmptyResult } from "@/lib/answer-text";
 import { countSharedValues, MAX_SHARED_VALUES, type SharedValues } from "@/lib/data/sample-values";
 import { runExplore } from "@/lib/explore";
 import { buildHistory, latestAnsweredId, type ContextTurn } from "@/lib/followup";
@@ -259,7 +260,7 @@ export function Workspace() {
     updateTurn(id, { step: { kind: "writing" } });
     try {
       let outcome = await ask(current, q, schema, (step) => updateTurn(id, { step }), controller.signal, history);
-      if (outcome.kind === "answer" && outcome.result.rows.length === 0 && ready && outcome.usesData !== false) {
+      if (outcome.kind === "answer" && isEmptyResult(outcome.result) && ready && outcome.usesData !== false) {
         // Boş sonuç: filtre değerleri verideki yazımla tutuyor mu, tarayıcıda yerel veriyle bakılır (modele bir şey gitmez).
         const misses = await findValueMisses(current, outcome.sql, ready.tables).catch(() => []);
         if (misses.length) outcome = { ...outcome, valueMisses: misses };
